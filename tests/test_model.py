@@ -8,7 +8,7 @@ from cardiac_twin.config import load_config
 from cardiac_twin.model.architecture import build_inference_model, build_model
 from cardiac_twin.model.dataset import BeatArrays, gather_sequences, make_dataset, sequence_index
 from cardiac_twin.model.inference import MODEL_FILE, BeatClassifier
-from cardiac_twin.model.losses import WeightedFocalLoss, class_weights, make_loss
+from cardiac_twin.model.losses import WeightedFocalLoss, class_weights, make_loss, scaled_weights
 
 BASE = load_config()
 CFG = dataclasses.replace(
@@ -45,6 +45,32 @@ def test_output_shapes_and_attention_sums_to_one():
     np.testing.assert_allclose(np.sum(attn, axis=1), 1, atol=1e-5)
 
 
+def test_encoder_attention_scores_each_beat_alone():
+    cfg = dataclasses.replace(CFG, model=dataclasses.replace(CFG.model, attention_input="encoder"))
+    keras.utils.set_random_seed(0)
+    model = build_inference_model(build_model(cfg, np.ones(N_RR), np.full(N_RR, 0.1)))
+    x, _ = _batch(n=1)
+    _, a0 = model(x)
+    changed = {k: v.copy() for k, v in x.items()}
+    changed["beats"][0, 0] = -changed["beats"][0, 0]
+    _, a1 = model(changed)
+    e0, e1 = np.log(np.asarray(a0)[0]), np.log(np.asarray(a1)[0])
+    np.testing.assert_allclose(e1[1:] - e1[1], e0[1:] - e0[1], atol=1e-5)
+    assert not np.isclose(e1[0] - e1[1], e0[0] - e0[1], atol=1e-5)
+
+
+@pytest.mark.parametrize("attention_input", ["encoder", "lstm"])
+def test_saved_model_keeps_attention_input(tmp_path, attention_input):
+    cfg = dataclasses.replace(CFG, model=dataclasses.replace(CFG.model, attention_input=attention_input))
+    model = build_model(cfg, np.ones(N_RR), np.full(N_RR, 0.1))
+    model.save(tmp_path / MODEL_FILE)
+    back = keras.models.load_model(tmp_path / MODEL_FILE, compile=False)
+    x, _ = _batch(n=4)
+    np.testing.assert_allclose(
+        build_inference_model(back)(x)[1], build_inference_model(model)(x)[1], atol=1e-6
+    )
+
+
 def test_training_steps_reduce_loss():
     x, y = _batch(seed=1)
     model = _model()
@@ -58,6 +84,11 @@ def test_class_weights_inverse_frequency_with_cap():
     np.testing.assert_allclose(w[:2], [100 / (5 * 90), 100 / (5 * 9)], rtol=1e-6)
     assert w[2] == pytest.approx(20.0)  # 100 / 5 = 20, at the cap
     assert w[3] == w[4] == pytest.approx(20.0)  # absent classes
+
+
+def test_scaled_weights_multiply_per_class():
+    w = scaled_weights(np.array([1.0, 2.0, 4.0], np.float32), ("N", "S", "V"), {"N": 1.0, "S": 3.0, "V": 0.5})
+    np.testing.assert_allclose(w, [1.0, 6.0, 2.0])
 
 
 def test_focal_with_gamma_zero_is_weighted_ce_and_focal_is_smaller():
@@ -125,3 +156,17 @@ def test_beat_classifier_is_deterministic_after_save_and_load(tmp_path):
     np.testing.assert_array_equal(a1, a2)
     np.testing.assert_array_equal(cls1, p1.argmax(1))
     np.testing.assert_allclose(p1, model(x, training=False).numpy(), atol=1e-6)
+
+
+def test_relevance_rows_sum_to_one_and_follow_the_input():
+    model = _model()
+    clf = BeatClassifier(model, CFG.data.classes, batch_size=4)
+    x, _ = _batch(n=6, seed=5)
+    pred, _, _ = clf.predict(x["beats"], x["rr"])
+    rel = clf.relevance(x["beats"], x["rr"], pred)
+    assert rel.shape == (6, K) and np.all(rel >= 0)
+    np.testing.assert_allclose(rel.sum(axis=1), 1, atol=1e-5)
+    flat = {"beats": x["beats"].copy(), "rr": x["rr"].copy()}
+    flat["beats"][:, 0] = 0.0
+    flat["rr"][:, 0] = np.asarray(model.get_layer("rr_norm").mean).reshape(-1)
+    assert np.all(clf.relevance(flat["beats"], flat["rr"], pred)[:, 0] < 1e-6)

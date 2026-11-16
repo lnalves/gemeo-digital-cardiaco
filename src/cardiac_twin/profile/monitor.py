@@ -27,7 +27,7 @@ class MonitorUpdate:
 
 
 class ProfileMonitor:
-    """Feed beats with `add_beat` and the time up to which all beats are known with `advance`.
+    """Feed classified beats with `add_beat` and the time up to which all beats are known with `advance`.
 
     The profile is built when `advance` passes the end of calibration. After that, one window is
     scored every `step_seconds`, the first one ending at the end of calibration. Scores only depend
@@ -40,6 +40,7 @@ class ProfileMonitor:
         self.latest: WindowScore | None = None
         self._times: list[float] = []
         self._values: dict[str, list[float]] = {f: [] for f in cfg.features}
+        self._classes: list[str] = []
         self._next_end = float(cfg.calibration_seconds)
 
     @property
@@ -50,10 +51,11 @@ class ProfileMonitor:
     def threshold(self) -> float | None:
         return None if self.profile is None else self.profile.threshold(self.cfg.k)
 
-    def add_beat(self, t: float, features: Mapping[str, float]) -> None:
+    def add_beat(self, t: float, features: Mapping[str, float], cls: str) -> None:
         if self._times and t < self._times[-1]:
             raise ValueError("beats must arrive in time order")
         self._times.append(float(t))
+        self._classes.append(cls)
         for f in self.cfg.features:
             self._values[f].append(float(features[f]))
 
@@ -65,7 +67,8 @@ class ProfileMonitor:
             times = np.asarray(self._times)
             values = {f: np.asarray(v) for f, v in self._values.items()}
             if self.profile is None:
-                self.profile = PatientProfile.build(times, values, self.cfg)
+                reference = np.isin(self._classes, self.cfg.reference_classes)
+                self.profile = PatientProfile.build(times, values, self.cfg, reference)
                 built = True
             mask = in_window(times, self._next_end, self.cfg.window_seconds)
             window = {f: v[mask] for f, v in values.items()}
@@ -95,4 +98,5 @@ class ProfileMonitor:
         start = int(np.searchsorted(self._times, cut, side="right"))
         if start:
             self._times = self._times[start:]
+            self._classes = self._classes[start:]
             self._values = {f: v[start:] for f, v in self._values.items()}

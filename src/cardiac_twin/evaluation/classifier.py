@@ -9,8 +9,8 @@ from typing import Any
 import numpy as np
 
 from cardiac_twin.config import Config
-from cardiac_twin.evaluation.metrics import classification_report, save_confusion_matrix
-from cardiac_twin.model.dataset import gather_sequences, load_beats, sequence_index
+from cardiac_twin.evaluation.metrics import attention_summary, classification_report, save_confusion_matrix
+from cardiac_twin.model.dataset import context_center, gather_sequences, load_beats, sequence_index
 from cardiac_twin.model.inference import BeatClassifier
 from cardiac_twin.runs import write_json
 
@@ -29,6 +29,7 @@ def evaluate_classifier(cfg: Config, model_run: Path, processed_dir: Path, out_d
     start = time.perf_counter()
     pred, probs, attention = clf.predict(inputs["beats"], inputs["rr"])
     seconds = time.perf_counter() - start
+    relevance = clf.relevance(inputs["beats"], inputs["rr"], pred)
     y = arrays.labels[centers]
 
     classes = cfg.data.classes
@@ -47,6 +48,7 @@ def evaluate_classifier(cfg: Config, model_run: Path, processed_dir: Path, out_d
         pred=pred,
         probs=probs.astype(np.float32),
         attention=attention.astype(np.float32),
+        relevance=relevance.astype(np.float32),
         classes=np.array(classes),
     )
     summary = {
@@ -57,6 +59,8 @@ def evaluate_classifier(cfg: Config, model_run: Path, processed_dir: Path, out_d
         "inference_seconds": seconds,
         "inference_ms_per_beat": 1000 * seconds / max(len(centers), 1),
         "ds2": report,
+        "attention": attention_summary(attention, y, classes, context_center(cfg)),
+        "relevance": attention_summary(relevance, y, classes, context_center(cfg)),
     }
     write_json(out_dir / "metrics.json", summary)
     return summary

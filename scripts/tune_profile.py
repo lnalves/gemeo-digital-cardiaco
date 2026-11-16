@@ -1,4 +1,4 @@
-"""Tune k and the KL window on DS1-val with the streaming pipeline and the final classifier (D-09)."""
+"""Tune k, the KL window and the V probability on DS1-val with the streaming pipeline (D-09, D-35)."""
 
 import argparse
 import csv
@@ -37,7 +37,8 @@ def main() -> None:
     for row in table:
         mark = "*" if row is summary["choice"] else " "
         print(
-            f"{mark} k={row['k']:.1f} janela={row['window_seconds']:3d} s  FP={row['fp_b']:5d} "
+            f"{mark} k={row['k']:.1f} janela={row['window_seconds']:3d} s  p(V)≥{row['v_alert_prob']}  "
+            f"FP={row['fp_b']:5d} "
             f"({row['fp_reduction']:+.0%})  Se S+V={row['sensitivity_sv_b']:.3f}  "
             f"queda={row['sensitivity_drop_pp']:5.1f} p.p.  {'ok' if row['feasible'] else '--'}"
         )

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping, Sequence
+
 import keras
 import numpy as np
 from keras import ops
@@ -34,6 +36,11 @@ class WeightedFocalLoss(keras.losses.Loss):
 
     def get_config(self) -> dict:
         return {**super().get_config(), "weights": self.weights, "gamma": self.gamma}
+
+
+def scaled_weights(weights: np.ndarray, classes: Sequence[str], scale: Mapping[str, float]) -> np.ndarray:
+    """Multiply each class weight by its scale, to favour the sensitivity of chosen classes (D-32)."""
+    return (weights * np.array([scale[c] for c in classes], dtype=weights.dtype)).astype(np.float32)
 
 
 def make_loss(name: str, weights: np.ndarray, focal_gamma: float) -> WeightedFocalLoss:

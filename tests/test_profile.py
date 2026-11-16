@@ -111,11 +111,11 @@ def test_json_round_trip():
         np.testing.assert_array_equal(back.q[feat], prof.q[feat])
 
 
-def _feed(monitor: ProfileMonitor, t: np.ndarray, f: dict, step: float):
+def _feed(monitor: ProfileMonitor, t: np.ndarray, f: dict, step: float, classes: list[str] | None = None):
     updates, i = [], 0
     for now in np.arange(step, t[-1] + step, step):
         while i < len(t) and t[i] <= now:
-            monitor.add_beat(t[i], {k: v[i] for k, v in f.items()})
+            monitor.add_beat(t[i], {k: v[i] for k, v in f.items()}, classes[i] if classes else "N")
             i += 1
         updates.append(monitor.advance(now))
     return updates
@@ -156,3 +156,40 @@ def test_monitor_threshold_uses_k_from_config():
     _feed(m1, t, f, 1.0)
     _feed(m3, t, f, 1.0)
     assert m3.threshold > m1.threshold
+
+
+def _with_ectopy(seconds: float, every: int, seed: int = 0):
+    """Normal beats with one wide, premature beat every `every` beats."""
+    t, f = _beats(seconds, seed=seed)
+    ectopic = np.arange(len(t)) % every == every - 1
+    f["rr_pre"][ectopic] *= 0.6
+    f["qrs_width_ms"][ectopic] = 150.0
+    return t, f, ectopic
+
+
+def test_reference_profile_uses_only_reference_beats():
+    t, f, ectopic = _with_ectopy(CFG.calibration_seconds, every=8)
+    ref = PatientProfile.build(t, f, CFG, reference=~ectopic)
+    only_n = PatientProfile.build(t[~ectopic], {k: v[~ectopic] for k, v in f.items()}, CFG)
+    for feat in ref.features:
+        np.testing.assert_array_equal(ref.q[feat], only_n.q[feat])
+        np.testing.assert_array_equal(ref.edges[feat], only_n.edges[feat])
+    assert ref.mu == pytest.approx(only_n.mu) and ref.sigma == pytest.approx(only_n.sigma)
+
+
+def test_reference_profile_falls_back_to_all_beats():
+    t, f = _beats(CFG.calibration_seconds)
+    none = PatientProfile.build(t, f, CFG, reference=np.zeros(len(t), dtype=bool))
+    every = PatientProfile.build(t, f, CFG)
+    assert none.mu == every.mu and none.sigma == every.sigma
+
+
+def test_habitual_ectopy_stays_a_deviation_with_reference_profile():
+    t, f, ectopic = _with_ectopy(CFG.calibration_seconds + 120, every=4, seed=4)
+    classes = ["V" if e else "N" for e in ectopic]
+    cfg = dataclasses.replace(CFG, k=1.5, window_seconds=30)
+    n_only = ProfileMonitor(cfg)
+    every = ProfileMonitor(dataclasses.replace(cfg, reference_classes=tuple(load_config().data.classes)))
+    above_n = [s.kl > s.threshold for u in _feed(n_only, t, f, 1.0, classes) for s in u.scores]
+    above_all = [s.kl > s.threshold for u in _feed(every, t, f, 1.0, classes) for s in u.scores]
+    assert np.mean(above_n) > 0.5 and not any(above_all)

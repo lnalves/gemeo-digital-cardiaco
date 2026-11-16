@@ -16,6 +16,7 @@ from cardiac_twin.decision.rules import (
     ALERT,
     CRITICAL,
     NORMAL_CLASS,
+    VENTRICULAR_CLASS,
     VRunCounter,
     decide_beat,
     decide_window,
@@ -56,7 +57,7 @@ class StreamingPipeline:
 
     Beat i is classified when beats i-3 … i+1 are complete; a beat is complete when its window
     and the next R peak are known (RR after), so the algorithmic delay is about two RR intervals
-    (D-25). The result does not depend on the chunk size.
+    (D-25). Beats go to the profile after classification. The result does not depend on the chunk size.
     """
 
     def __init__(
@@ -117,6 +118,7 @@ class StreamingPipeline:
         self._pending_windows: deque[WindowScore] = deque()
         self._monitor = ProfileMonitor(cfg.profile)
         self._vrun = VRunCounter()
+        self._v_index = cfg.data.classes.index(VENTRICULAR_CLASS)
         self._alerts: dict[str, WindowScore | None] = {}
         self._episode = 0
         self._last_alert_t: float | None = None
@@ -145,7 +147,7 @@ class StreamingPipeline:
             self._add_r_peak(r)
         for beat in self._beats:
             self._fill_signal_features(beat)
-        events += self._complete_beats(ctx)
+        self._complete_beats()
         events += self._classify(ctx)
         events += self._decide_windows(ctx)
         self._trim()
@@ -218,8 +220,7 @@ class StreamingPipeline:
         window = normalize(x[local - self._pre : local + self._post][None, :], self.cfg.segment.normalize)[0]
         beat.beat = window
 
-    def _complete_beats(self, ctx: tuple[float, int]) -> list[Event]:
-        events: list[Event] = []
+    def _complete_beats(self) -> None:
         while self._beats:
             beat = self._beats[0]
             if beat.valid and (beat.beat is None or beat.rr is None):
@@ -236,19 +237,18 @@ class StreamingPipeline:
             self._templates.append(beat.beat)
             beat.beat = np.stack([channels[c] for c in self._channels], axis=-1)
             self._stream.append(beat)
-            features = {
-                "rr_pre": beat.rr[0],
-                "qrs_width_ms": beat.qrs_width_ms,
-                "r_amplitude": beat.r_amplitude,
-            }
-            self._monitor.add_beat(beat.t, features)
-            update = self._monitor.advance(beat.t)
-            if update.profile_built:
-                self.state = "monitoring"
-                events.append(StateChange(*self._stamp(ctx), state=self.state))
-            self._scores.extend(update.scores)
-            self._pending_windows.extend(update.scores)
-        return events
+
+    def _feed_monitor(self, beat: _Beat, cls: str, ctx: tuple[float, int]) -> list[Event]:
+        """The profile sees each beat with its class, so it can keep only the reference classes (D-30)."""
+        features = {"rr_pre": beat.rr[0], "qrs_width_ms": beat.qrs_width_ms, "r_amplitude": beat.r_amplitude}
+        self._monitor.add_beat(beat.t, features, cls)
+        update = self._monitor.advance(beat.t)
+        self._scores.extend(update.scores)
+        self._pending_windows.extend(update.scores)
+        if not update.profile_built:
+            return []
+        self.state = "monitoring"
+        return [StateChange(*self._stamp(ctx), state=self.state)]
 
     def _classify(self, ctx: tuple[float, int]) -> list[Event]:
         first = max(self._next_center, self._past)
@@ -267,6 +267,7 @@ class StreamingPipeline:
         for c, seq, k, p, a in zip(centers, seqs, pred, probs, attention, strict=True):
             beat = self._stream[c]
             cls = classes[int(k)]
+            events += self._feed_monitor(beat, cls, ctx)
             score = self._score_at(beat.t)
             kl = None if score is None else score.kl
             threshold = None if score is None else score.threshold
@@ -278,18 +279,30 @@ class StreamingPipeline:
                 use_profile=self.use_profile,
                 calibrating=score is None,
                 vt_consecutive_v=self.cfg.decision.vt_consecutive_v,
+                v_prob=float(p[self._v_index]),
+                v_alert_prob=self.cfg.decision.v_alert_prob,
             )
             stamp = self._stamp(ctx)
             common = dict(sample=beat.sample, t=beat.t, cls=cls, prob=p.tolist(), attention=a.tolist())
             events.append(BeatEvent(*stamp, **common, level=level, kl=kl, threshold=threshold))
             if level in (ALERT, CRITICAL):
-                events.append(self._alert(stamp, common, level, score, [b.sample for b in seq]))
+                relevance = self.classifier.relevance(beats[c - first][None], rr[c - first][None], [k])[0]
+                alert = self._alert(stamp, common, level, score, [b.sample for b in seq], relevance.tolist())
+                events.append(alert)
             self._classified.append((beat.t, cls))
         self._stream = self._stream[self._next_center - self._past :]
         self._next_center = self._past
         return events
 
-    def _alert(self, stamp, common: dict, level: str, score: WindowScore | None, context: list[int]) -> Alert:
+    def _alert(
+        self,
+        stamp,
+        common: dict,
+        level: str,
+        score: WindowScore | None,
+        context: list[int],
+        relevance: list[float],
+    ) -> Alert:
         """The alert carries the filtered signal of its K context beats, for the alert detail screen."""
         t = common["t"]
         if self._last_alert_t is None or t - self._last_alert_t > self.cfg.decision.episode_gap_s:
@@ -308,6 +321,7 @@ class StreamingPipeline:
             episode_id=self._episode,
             level=level,
             **common,
+            relevance=relevance,
             kl=kl,
             threshold=threshold,
             context_samples=context,

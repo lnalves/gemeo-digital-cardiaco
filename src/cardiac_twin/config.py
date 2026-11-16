@@ -94,6 +94,8 @@ class ModelConfig:
     loss: str
     focal_gamma: float
     class_weight_cap: float
+    class_weight_scale: dict[str, float]
+    attention_input: str
 
 
 @dataclasses.dataclass(frozen=True)
@@ -107,6 +109,7 @@ class EvaluationConfig:
 class TuningGridConfig:
     k: tuple[float, ...]
     window_seconds: tuple[int, ...]
+    v_alert_prob: tuple[float | None, ...]
 
 
 @dataclasses.dataclass(frozen=True)
@@ -122,12 +125,14 @@ class ProfileConfig:
     alpha: float
     tuning_grid: TuningGridConfig
     max_sensitivity_drop_pp: float
+    reference_classes: tuple[str, ...]
 
 
 @dataclasses.dataclass(frozen=True)
 class DecisionConfig:
     vt_consecutive_v: int
     episode_gap_s: float
+    v_alert_prob: float | None
 
 
 @dataclasses.dataclass(frozen=True)

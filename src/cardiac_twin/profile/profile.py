@@ -37,28 +37,42 @@ class PatientProfile:
 
     @classmethod
     def build(
-        cls, times: np.ndarray, features: Mapping[str, np.ndarray], cfg: ProfileConfig
+        cls,
+        times: np.ndarray,
+        features: Mapping[str, np.ndarray],
+        cfg: ProfileConfig,
+        reference: np.ndarray | None = None,
     ) -> PatientProfile:
-        """Build Q_f from all calibration beats, and μ, σ from the D of its subwindows (D-23).
+        """Build Q_f, the bins, μ and σ from the calibration beats marked in `reference` (all if None).
+
+        With only the beats classified as `cfg.reference_classes`, ectopy that the patient already has
+        during calibration stays a deviation from the profile (D-30). If no calibration beat is a
+        reference beat, all calibration beats are used.
 
         Each subwindow is scored against Q built from the calibration without that subwindow
         (leave-one-out). Against the full Q its own beats always have mass, so D is too low and L
-        would sit below the D of new, unseen windows.
+        would sit below the D of new, unseen windows (D-23). Subwindows without reference beats
+        are skipped.
         """
         values = {f: np.asarray(features[f]) for f in cfg.features}
         calib = in_window(times, cfg.calibration_seconds, cfg.calibration_seconds)
+        if reference is not None and np.any(calib & reference):
+            calib = calib & np.asarray(reference, dtype=bool)
         edges = {f: calibration_edges(v[calib], cfg.n_bins, cfg.range_percentiles) for f, v in values.items()}
         q = {f: histogram(v[calib], edges[f], cfg.eps) for f, v in values.items()}
         base = cls(edges, q, mu=0.0, sigma=0.0, eps=cfg.eps, calibration_scores=())
         scores = []
         for end in window_ends(cfg):
-            sub = in_window(times, end, cfg.window_seconds)
+            sub = calib & in_window(times, end, cfg.window_seconds)
+            if not sub.any():
+                continue
             q_out = {f: histogram(v[calib & ~sub], edges[f], cfg.eps) for f, v in values.items()}
             p_sub = base.distributions({f: v[sub] for f, v in values.items()})
             scores.append(kl_sum(p_sub, q_out))
         s = np.array(scores)
+        mu = float(s.mean()) if len(s) else 0.0
         sigma = float(s.std(ddof=1)) if len(s) > 1 else 0.0
-        return dataclasses.replace(base, mu=float(s.mean()), sigma=sigma, calibration_scores=tuple(scores))
+        return dataclasses.replace(base, mu=mu, sigma=sigma, calibration_scores=tuple(scores))
 
     @property
     def features(self) -> tuple[str, ...]:

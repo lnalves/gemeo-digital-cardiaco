@@ -104,6 +104,7 @@ def alert_message(event: Alert, alert_id: str | None = None) -> dict[str, Any]:
         "kl": event.kl,
         "L": event.threshold,
         "attention": event.attention,
+        "relevance": event.relevance,
         "context_samples": event.context_samples,
         "segment_t0": event.segment_t0,
         "segment": event.segment,

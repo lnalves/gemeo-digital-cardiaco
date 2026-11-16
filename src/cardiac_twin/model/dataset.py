@@ -9,6 +9,7 @@ from pathlib import Path
 import numpy as np
 import tensorflow as tf
 
+from cardiac_twin.config import Config
 from cardiac_twin.signal.features import rr_columns
 from cardiac_twin.signal.segmentation import context_indices
 
@@ -31,6 +32,11 @@ def load_beats(path: Path, rr_features: Sequence[str], channels: Sequence[str]) 
         beats = np.stack([z[c] for c in channels], axis=-1)
         rr = z["rr_feats"][:, rr_columns(rr_features)]
         return BeatArrays(beats, rr, z["labels"], z["record_id"])
+
+
+def context_center(cfg: Config) -> int:
+    """Position of the classified beat in its K-beat sequence (3 for i-3 … i+1)."""
+    return cfg.model.context_beats - 1 - cfg.model.future_beats
 
 
 def sequence_index(record_id: np.ndarray, context: int, future: int) -> tuple[np.ndarray, np.ndarray]:

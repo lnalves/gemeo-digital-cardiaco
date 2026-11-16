@@ -125,3 +125,26 @@ def save_confusion_matrix(cm: np.ndarray, classes: Sequence[str], csv_path: Path
     fig.tight_layout()
     fig.savefig(png_path)
     plt.close(fig)
+
+
+def attention_summary(
+    attention: np.ndarray, y_true: np.ndarray, classes: Sequence[str], center: int
+) -> dict[str, dict[str, Any]]:
+    """Per true class: mean weight of each context position and how often the classified beat gets the most.
+
+    `center` is the position of the classified beat in the K-beat sequence (i-3 … i+1 → 3). Used for
+    the attention and the gradient relevance, to check that they point at the beat they explain (RNF03).
+    """
+    a = np.asarray(attention, dtype=np.float64)
+    y = np.asarray(y_true, dtype=np.int64)
+    out: dict[str, dict[str, Any]] = {}
+    for i, cls in enumerate(classes):
+        rows = a[y == i]
+        if not len(rows):
+            continue
+        out[cls] = {
+            "n": int(len(rows)),
+            "mean_by_position": rows.mean(axis=0).tolist(),
+            "argmax_at_center": float(np.mean(rows.argmax(axis=1) == center)),
+        }
+    return out

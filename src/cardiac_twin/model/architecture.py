@@ -4,18 +4,23 @@ from __future__ import annotations
 
 import keras
 import numpy as np
-from keras import layers, ops
+from keras import KerasTensor, layers, ops
 
-from cardiac_twin.config import Config
+from cardiac_twin.config import Config, ModelConfig
 
 ATTENTION_LAYER = "attention"
 
 
+def _keys_and_values(inputs):
+    return tuple(inputs) if isinstance(inputs, (list, tuple)) else (inputs, inputs)
+
+
 @keras.saving.register_keras_serializable(package="cardiac_twin")
 class AdditiveAttention(layers.Layer):
-    """Bahdanau-style attention pooling: e_t = vᵀ tanh(W h_t + b), α = softmax(e), context = Σ α_t h_t.
+    """Bahdanau-style attention pooling: e_t = vᵀ tanh(W k_t + b), α = softmax(e), context = Σ α_t h_t.
 
-    Returns (context, α); α has one weight per beat of the sequence and sums to 1.
+    Input is h (keys = values) or [keys, values]. Returns (context, α); α has one weight per beat
+    of the sequence and sums to 1.
     """
 
     def __init__(self, units: int, **kwargs) -> None:
@@ -23,19 +28,22 @@ class AdditiveAttention(layers.Layer):
         self.units = units
 
     def build(self, input_shape) -> None:
-        dim = input_shape[-1]
+        keys_shape = input_shape[0] if isinstance(input_shape[0], (list, tuple)) else input_shape
+        dim = keys_shape[-1]
         self.w = self.add_weight(name="w", shape=(dim, self.units), initializer="glorot_uniform")
         self.b = self.add_weight(name="b", shape=(self.units,), initializer="zeros")
         self.v = self.add_weight(name="v", shape=(self.units, 1), initializer="glorot_uniform")
 
-    def call(self, h):
-        scores = ops.matmul(ops.tanh(ops.matmul(h, self.w) + self.b), self.v)  # (batch, K, 1)
+    def call(self, inputs):
+        keys, values = _keys_and_values(inputs)
+        scores = ops.matmul(ops.tanh(ops.matmul(keys, self.w) + self.b), self.v)  # (batch, K, 1)
         alpha = ops.softmax(scores, axis=1)
-        context = ops.sum(alpha * h, axis=1)
+        context = ops.sum(alpha * values, axis=1)
         return context, ops.squeeze(alpha, axis=-1)
 
     def compute_output_shape(self, input_shape):
-        return (input_shape[0], input_shape[-1]), (input_shape[0], input_shape[1])
+        values_shape = input_shape[1] if isinstance(input_shape[0], (list, tuple)) else input_shape
+        return (values_shape[0], values_shape[-1]), (values_shape[0], values_shape[1])
 
     def get_config(self) -> dict:
         return {**super().get_config(), "units": self.units}
@@ -56,6 +64,19 @@ def _beat_encoder(cfg: Config) -> keras.Sequential:
     return keras.Sequential(blocks, name="cnn_encoder")
 
 
+def _attention_inputs(m: ModelConfig, beat: KerasTensor, seq: KerasTensor):
+    """`encoder`: scores from each beat alone, values from the BiLSTM (D-31). `lstm`: both from the BiLSTM.
+
+    A BiLSTM output already mixes all K beats, so with `lstm` the weights need not point at the beat
+    that drove the class: the trained model put ~97 % on i+1 (D-29).
+    """
+    if m.attention_input == "encoder":
+        return [beat, seq]
+    if m.attention_input == "lstm":
+        return seq
+    raise ValueError(f"unknown attention_input {m.attention_input!r}")
+
+
 def build_model(cfg: Config, rr_mean: np.ndarray, rr_variance: np.ndarray) -> keras.Model:
     """Training model: inputs {beats (K, 256, channels), rr (K, n_rr)} → class probabilities.
 
@@ -70,8 +91,8 @@ def build_model(cfg: Config, rr_mean: np.ndarray, rr_variance: np.ndarray) -> ke
     z = layers.TimeDistributed(_beat_encoder(cfg), name="beat_encoder")(beats)
     r = layers.Normalization(mean=rr_mean, variance=rr_variance, name="rr_norm")(rr)
     h = layers.Concatenate(name="beat_and_rr")([z, r])
-    h = layers.Bidirectional(layers.LSTM(m.lstm_units, return_sequences=True), name="bilstm")(h)
-    context, _ = AdditiveAttention(m.attention_units, name=ATTENTION_LAYER)(h)
+    seq = layers.Bidirectional(layers.LSTM(m.lstm_units, return_sequences=True), name="bilstm")(h)
+    context, _ = AdditiveAttention(m.attention_units, name=ATTENTION_LAYER)(_attention_inputs(m, h, seq))
     x = layers.Dense(m.dense_units, activation="relu", name="dense")(context)
     x = layers.Dropout(m.dropout, name="dropout")(x)
     probs = layers.Dense(len(cfg.data.classes), activation="softmax", name="probs")(x)

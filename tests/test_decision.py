@@ -81,3 +81,44 @@ def test_v_run_counter_resets_on_any_other_class():
 )
 def test_window_rule(has_non_n, kl, level):
     assert decide_window(has_non_n, kl, L) == level
+
+
+@pytest.mark.parametrize(
+    "cls, v_prob, v_alert_prob, kl, level",
+    [
+        ("V", 0.95, 0.9, 0.1, ALERT),
+        ("V", 0.9, 0.9, None, ALERT),
+        ("V", 0.85, 0.9, 0.1, ATTENTION),
+        ("V", 0.99, None, 0.1, ATTENTION),
+        ("S", 0.0, 0.9, 0.1, ATTENTION),
+        ("V", 0.95, 0.9, 2.0, ALERT),
+    ],
+)
+def test_confident_v_is_an_alert_without_the_profile(cls, v_prob, v_alert_prob, kl, level):
+    got = decide_beat(
+        cls,
+        1,
+        kl,
+        L,
+        use_profile=True,
+        calibrating=False,
+        vt_consecutive_v=VT,
+        v_prob=v_prob,
+        v_alert_prob=v_alert_prob,
+    )
+    assert got == level
+
+
+def test_confident_v_waits_for_the_end_of_calibration():
+    got = decide_beat(
+        "V",
+        1,
+        None,
+        None,
+        use_profile=True,
+        calibrating=True,
+        vt_consecutive_v=VT,
+        v_prob=1.0,
+        v_alert_prob=0.5,
+    )
+    assert got == NORMAL

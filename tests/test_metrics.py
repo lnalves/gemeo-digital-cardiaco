@@ -2,6 +2,7 @@ import numpy as np
 import pytest
 
 from cardiac_twin.evaluation.metrics import (
+    attention_summary,
     auc_ovr,
     classification_report,
     confusion_matrix,
@@ -63,3 +64,11 @@ def test_report_and_files(tmp_path):
     )
     assert (tmp_path / "cm.csv").read_text().splitlines()[0] == "true\\pred,N,S,V,F,Q"
     assert (tmp_path / "cm.png").stat().st_size > 0
+
+
+def test_attention_summary_per_true_class():
+    attention = np.array([[0.1, 0.1, 0.1, 0.6, 0.1], [0.0, 0.0, 0.0, 0.1, 0.9], [0.2, 0.2, 0.2, 0.2, 0.2]])
+    out = attention_summary(attention, np.array([0, 0, 2]), ("N", "S", "V"), center=3)
+    assert set(out) == {"N", "V"}
+    assert out["N"]["n"] == 2 and out["N"]["argmax_at_center"] == 0.5
+    np.testing.assert_allclose(out["N"]["mean_by_position"], [0.05, 0.05, 0.05, 0.35, 0.5])

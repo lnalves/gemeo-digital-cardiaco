@@ -64,6 +64,7 @@ class Alert(Event):
     cls: str
     prob: list[float]
     attention: list[float]
+    relevance: list[float]
     kl: float | None
     threshold: float | None
     context_samples: list[int]

@@ -37,6 +37,9 @@ class FakeClassifier:
         pred = np.full(m, self._k)
         return pred, np.eye(len(self.classes))[pred], np.full((m, k), 1 / k)
 
+    def relevance(self, beats, rr, cls):
+        return np.full((len(beats), beats.shape[1]), 1 / beats.shape[1])
+
 
 def synthetic_ecg(seconds: float, rr_s: float = 0.8, seed: int = 0) -> np.ndarray:
     n = round(seconds * FS)

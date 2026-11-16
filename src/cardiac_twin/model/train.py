@@ -14,17 +14,18 @@ import tensorflow as tf
 
 from cardiac_twin.config import Config
 from cardiac_twin.data.splits import get_splits
-from cardiac_twin.evaluation.metrics import classification_report, macro_f1
-from cardiac_twin.model.architecture import build_model
+from cardiac_twin.evaluation.metrics import attention_summary, classification_report, macro_f1
+from cardiac_twin.model.architecture import build_inference_model, build_model
 from cardiac_twin.model.dataset import (
     BeatArrays,
+    context_center,
     gather_sequences,
     load_beats,
     make_dataset,
     sequence_index,
 )
 from cardiac_twin.model.inference import MODEL_FILE
-from cardiac_twin.model.losses import class_weights, make_loss
+from cardiac_twin.model.losses import class_weights, make_loss, scaled_weights
 from cardiac_twin.runs import write_json
 
 TRAIN_FILE = "ds1.npz"
@@ -114,6 +115,7 @@ def train(cfg: Config, processed_dir: Path, run_dir: Path, verbose: int = 2) -> 
     val_inputs, val_labels = gather_sequences(val_a, val_s), val_a.labels[val_c]
 
     weights = class_weights(train_a.labels[train_c], len(classes), m.class_weight_cap)
+    weights = scaled_weights(weights, classes, m.class_weight_scale)
     model = build_model(cfg, train_a.rr.mean(axis=0), train_a.rr.var(axis=0))
     model.compile(optimizer=keras.optimizers.Adam(m.lr), loss=make_loss(m.loss, weights, m.focal_gamma))
 
@@ -139,7 +141,7 @@ def train(cfg: Config, processed_dir: Path, run_dir: Path, verbose: int = 2) -> 
     train_seconds = time.perf_counter() - start
     model.save(run_dir / MODEL_FILE)
 
-    probs = model.predict(val_inputs, batch_size=m.batch_size, verbose=0)
+    probs, attention = build_inference_model(model).predict(val_inputs, batch_size=m.batch_size, verbose=0)
     report = classification_report(
         val_labels, probs.argmax(axis=1), probs, classes, cfg.evaluation.macro_classes
     )
@@ -158,6 +160,7 @@ def train(cfg: Config, processed_dir: Path, run_dir: Path, verbose: int = 2) -> 
         "class_weights": dict(zip(classes, weights.tolist(), strict=True)),
         "n_params": int(model.count_params()),
         "ds1_val": report,
+        "ds1_val_attention": attention_summary(attention, val_labels, classes, context_center(cfg)),
     }
     write_json(run_dir / "metrics.json", summary)
     return summary

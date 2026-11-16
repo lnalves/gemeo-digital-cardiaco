@@ -78,6 +78,8 @@ model:
   loss: focal                # weighted_ce | focal; empate no DS1-val (D-21)
   focal_gamma: 2.0
   class_weight_cap: 50.0     # focal usa os mesmos pesos como alfa: só γ difere da CE ponderada (D-18)
+  class_weight_scale: {N: 1.0, S: 1.0, V: 1.0, F: 1.0, Q: 1.0}  # multiplica o peso de cada classe depois do teto (D-32)
+  attention_input: lstm      # lstm: escores da BiLSTM | encoder: da CNN + RR de cada batimento; pior no DS1-val (D-31)
 
 evaluation:
   macro_classes: ["N", "S", "V", "F"]   # macro sem Q (D-11); também é o critério do early stopping (D-15)
@@ -90,17 +92,20 @@ profile:
   n_bins: 20                 # + 2 bins de transbordo (D-05)
   range_percentiles: [1, 99]
   eps: 1.0e-6
-  window_seconds: 30         # ajustado no DS1-val (D-26)
+  window_seconds: 30         # ajustado no DS1-val: run 20261116-144416_tune_profile (D-35)
   step_seconds: 10
-  k: 1.5                     # ajustado no DS1-val: run 20261014-173844_tune_profile (D-26)
+  k: 2.5                     # ajustado no DS1-val: run 20261116-144416_tune_profile (D-35)
   alpha: 0.1                 # taxa de atualização (Eq. 10)
   tuning_grid:
     k: [0.0, 0.5, 1.0, 1.5, 2.0, 2.5, 3.0]
     window_seconds: [30, 60, 90]
+    v_alert_prob: [null, 0.5, 0.7, 0.8, 0.9, 0.95, 0.99]   # null = Quadro 5 original (D-35)
   max_sensitivity_drop_pp: 15.0   # 5 p.p. só admitia k = 0 (−4 % de FP) no DS1-val (D-26, A-06)
+  reference_classes: ["N"]   # classes previstas que formam o perfil; as 5 classes = perfil de todos os batimentos (D-30)
 
 decision:
   vt_consecutive_v: 3
+  v_alert_prob: 0.9          # em B, V com p(V) ≥ 0,9 é alerta sem a KL; null desliga (D-35)
   episode_gap_s: 10
 
 engine:
@@ -114,7 +119,7 @@ server:
   host: 127.0.0.1
   port: 8000
   db_path: artifacts/cardiac_twin.sqlite
-  model_run: artifacts/runs/20261014-154129_train_focal_s43_e1_long_rr  # modelo final (D-21)
+  model_run: artifacts/runs/20261107-134325_train_focal_s43_attn_lstm  # modelo final (D-32)
   cors_origins: ["http://localhost:5173"]
   default_speed: 1.0         # 1× = tempo real; o dashboard oferece 1× e 5× (ARQUITETURA §10)
   monitor_queue_size: 2000   # mensagens por dashboard; fila cheia → cliente lento é desconectado (D-28)

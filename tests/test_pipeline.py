@@ -1,3 +1,5 @@
+import dataclasses
+
 import numpy as np
 import pytest
 
@@ -38,16 +40,19 @@ class SpyClassifier:
         attn = np.full((len(beats), beats.shape[1]), 1 / beats.shape[1])
         return pred, probs, attn
 
+    def relevance(self, beats, rr, cls):
+        return np.full((len(beats), beats.shape[1]), 1 / beats.shape[1])
+
 
 def _record(rid: str, minutes: float):
     rec = load_record(rid, ROOT / CFG.data.raw_dir, CFG.data.lead)
     return rec, rec.signal[: int(minutes * 60 * FS)]
 
 
-def _run(signal, chunk, use_profile=True, rpeak_source="detector", annotations=None):
+def _run(signal, chunk, use_profile=True, rpeak_source="detector", annotations=None, cfg=CFG):
     spy = SpyClassifier()
     p = StreamingPipeline(
-        CFG,
+        cfg,
         spy,
         "test",
         use_profile=use_profile,
@@ -104,14 +109,24 @@ def test_only_critical_alerts_during_calibration():
     assert states == ["monitoring"]
 
 
-def test_profile_alerts_are_a_subset_of_classifier_alone():
+@pytest.mark.parametrize("v_alert_prob", [None, 0.9])
+def test_profile_alerts_are_a_subset_of_classifier_alone(v_alert_prob):
+    cfg = dataclasses.replace(CFG, decision=dataclasses.replace(CFG.decision, v_alert_prob=v_alert_prob))
     _, x = _record("119", 10)
-    a, _, _ = _run(x, FS, use_profile=False)
-    b, _, _ = _run(x, FS, use_profile=True)
+    a, _, _ = _run(x, FS, use_profile=False, cfg=cfg)
+    b, _, _ = _run(x, FS, use_profile=True, cfg=cfg)
     alerts_a = {e.sample for e in a if isinstance(e, Alert)}
     alerts_b = {e.sample for e in b if isinstance(e, Alert)}
     assert alerts_b <= alerts_a
-    assert len(alerts_a) > len(alerts_b)
+    if v_alert_prob is None:
+        assert len(alerts_a) > len(alerts_b)
+    else:
+        v = {
+            e.sample
+            for e in b
+            if isinstance(e, BeatEvent) and e.cls == "V" and e.t > cfg.profile.calibration_seconds
+        }
+        assert v <= alerts_b
 
 
 def test_discard_updates_profile_only_with_feedback():
