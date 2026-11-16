@@ -387,6 +387,125 @@ Toda mudança de parâmetro ou desvio do PLANO entra aqui com data.
   Por isso, no Detalhe do alerta a atenção quase sempre destaca i+1, e não o batimento classificado. Ver A-07.
 - **Impacto no TC:** Seção 4.5 — telas, cores e aviso RNF07; figuras `f6_*`.
 
+## Rodada post-hoc (07/11/2026)
+
+O autor liberou ajustes depois da avaliação em DS2 (D-27) para reduzir a queda de sensibilidade de S e V e para
+que a explicação aponte o batimento certo. **Esta rodada vem depois de ver DS2** e o TC deve dizer isso: os
+números de D-22/D-27 continuam sendo o resultado da primeira rodada. A regra 1 continua valendo: todo ajuste e
+toda escolha usam só DS1-val; DS2 só é lido por `scripts/evaluate_*.py`. Treinos desta rodada: Mac M4, CPU
+(~21 s por época, igual à GTX 1050 Ti da D-14).
+
+### D-30 — Perfil só com batimentos classificados como N · `aceita` (07/11)
+- **Causa (D-27):** o perfil aprendia a ectopia habitual dos 5 min de calibração, e a KL não passava de L.
+- **Decisão:** `profile.reference_classes: ["N"]`. Q, bins, μ e σ usam só os batimentos da calibração que o
+  classificador chamou de N; as janelas de monitorização continuam com todos os batimentos. Sem nenhum N na
+  calibração, o perfil usa todos. Subjanelas da calibração sem batimento N ficam fora de μ e σ.
+- **Pipeline:** o perfil recebe cada batimento depois da classificação (antes recebia ao completar o batimento).
+  O perfil fica pronto ~2 RR mais tarde; os 3 primeiros batimentos (sem contexto) não entram no perfil.
+- **Teste:** com ectopia sintética em 1 de cada 4 batimentos, o perfil só com N passa de L em mais da metade das
+  janelas; o perfil com todos os batimentos, em nenhuma.
+- **Impacto no TC:** Seção 4.4 — o perfil descreve o ritmo normal do paciente, não o ritmo habitual.
+
+### D-31 — Atenção antes da BiLSTM: testada e descartada · `aceita` (07/11, A-07)
+- **Teste:** `model.attention_input: encoder` — escores da atenção a partir da CNN + RR de cada batimento, valores
+  da BiLSTM. Seed 43, DS1-val: macro-F1 **0,568** (run `20261107-133717_train_focal_s43_attn_encoder`) contra
+  **0,693** da arquitetura original na mesma máquina (`20261107-134325_train_focal_s43_attn_lstm`).
+- **Atenção resultante:** quase uniforme (~0,20 por batimento); o maior peso cai em i em só 10–21 % dos batimentos.
+  Como cada saída da BiLSTM já contém os 5 batimentos, o modelo não precisa dos pesos, e eles não explicam nada.
+- **Decisão:** padrão volta a `lstm`; a opção fica na config para repetir o teste. A explicação passa à D-33.
+
+### D-32 — Pesos de S e V e critério de escolha do modelo · `aceita` (07/11)
+- **Contexto:** o modelo `…134325_attn_lstm` tem macro-F1 maior no DS1-val (0,693, puxado por F), mas Se de V só
+  0,49; no replay do DS1-val a configuração A detecta 34 % dos S+V (0,823 com o modelo da D-21). A variação entre
+  treinos é grande (D-18).
+- **Decisão:** `model.class_weight_scale` multiplica o peso de cada classe depois do teto. Candidatos: S e V × 2,
+  seeds 42 e 43 (tag `sv2`), e a arquitetura original com seeds 42 e 43 (tag `attn_lstm`).
+- **Critério, fixado antes de ver os resultados:** entre os candidatos com macro-F1 (N, S, V, F) no DS1-val de
+  pelo menos 0,6165 (o modelo da D-21), escolher o de maior média de Se de S e Se de V no DS1-val.
+- **Resultado (DS1-val):**
+
+  | run | pesos | seed | macro-F1 | Se S | Se V | Se F |
+  |---|---|---|---|---|---|---|
+  | `…134325_train_focal_s43_attn_lstm` | 1× | 43 | **0,693** | 0,768 | 0,488 | 0,625 |
+  | `…144409_train_focal_s42_attn_lstm` | 1× | 42 | 0,591 | 0,775 | 0,497 | 0,062 |
+  | `…142600_train_focal_s42_sv2` | S, V × 2 | 42 | 0,607 | 0,775 | 0,475 | 0,062 |
+  | `…143814_train_focal_s43_sv2` | S, V × 2 | 43 | 0,602 | 0,775 | 0,819 | 0,000 |
+
+- **Escolha:** só `…134325_attn_lstm` passa do piso → modelo final desta rodada (`server.model_run`). Pesos maiores
+  não melhoraram S de forma consistente; V subiu numa seed e não na outra. A variação entre seeds é maior que o
+  efeito dos pesos, então `class_weight_scale` fica em 1. Não adotado o `sv2_s43` (Se V 0,82), porque o critério
+  foi fixado antes e ele perde F por inteiro.
+
+### D-33 — Relevância por gradiente no lugar da atenção para explicar o alerta · `aceita` (07/11, A-07)
+- **Método:** para cada alerta, |gradiente × entrada| da probabilidade da classe prevista, somado sobre as
+  amostras do batimento e as features RR, normalizado para somar 1 nos 5 batimentos. RR entra como
+  (rr − média do treino), o que equivale a gradiente × entrada da RR normalizada (mesma escala do escore z do
+  sinal). Só é calculada para alertas: o custo não muda a latência dos batimentos normais.
+- **DS1-val (modelo `…134325_attn_lstm`), peso médio em i / i+1:** atenção — N 0,01 / 0,99, S 0,22 / 0,74,
+  V 0,45 / 0,51; relevância — N 0,25 / 0,38, S 0,29 / 0,43, V 0,31 / 0,34. Só a parte do sinal (sem RR) também
+  vai mais para i+1. O modelo de fato usa o batimento seguinte; nenhum método fiel de explicação faz a relevância
+  apontar só para i.
+- **Dashboard:** o Detalhe do alerta sombreia os batimentos pela relevância e mostra relevância e atenção na
+  tabela; a linha tracejada continua marcando o batimento do alerta (i). Alertas gravados antes desta mudança não
+  têm relevância e usam a atenção.
+- **Impacto no TC:** Seção 4.5 / RNF03 — a explicação mostrada é a relevância por gradiente; a atenção é descrita
+  como parte da arquitetura, com a limitação de se concentrar em i+1.
+
+### D-34 — k e janela da rodada post-hoc e resultado em DS2 · `aceita` (07/11)
+- **Ajuste (DS1-val, critério da D-26):** perfil só com N → **k = 2,5, janela 60 s** (run
+  `20261107-135915_tune_profile`): FP 31 → 6, Se S+V 0,340 → 0,197. Perfil com todos os batimentos → k = 2,0,
+  30 s (`…140119_tune_profile`): FP 31 → 5, mesma Se. O DS1-val não separa os dois perfis: seus 4 registros não
+  têm o padrão de ectopia na calibração (D-27).
+- **Classificador em DS2** (`20261107-145449_eval_classifier_focal`): acurácia 0,878 (0,780 na D-22); macro-F1
+  (N, S, V, F) 0,619 (0,579); Se/+P — N 0,890/0,981, S 0,582/0,586, V 0,905/0,769, F 0,701/0,070. A confusão
+  N → F caiu (+P de F 0,041 → 0,070).
+- **Sistema em DS2** (mesmo protocolo da D-27):
+
+  | | A | B, perfil só N (`…145511_eval_system`) | B, todos (`…145626_eval_system`, só ablação) |
+  |---|---|---|---|
+  | FP | 4 095 | 1 311 (−68 %) | 1 125 (−73 %) |
+  | Se S | 0,647 | 0,200 | 0,406 |
+  | Se V | 0,970 | 0,313 | 0,150 |
+  | Se S+V | 0,849 | 0,271 | 0,246 |
+
+  Wilcoxon (perfil só N): W = 0, p = 4,4·10⁻⁵, mediana B − A = −12; FP(B) < FP(A) em 20 de 22 registros.
+  Latência por bloco p95 0,9 ms; atraso algorítmico médio 2,38 s.
+- **Leitura:** o perfil só com N recupera V onde a ectopia da calibração é frequente e fora da faixa dos N (200:
+  17 → 376 V alertados; 228: 96 → 223), mas piora onde o L do perfil N fica alto (214: 54 → 4; 221: 83 → 9; 232,
+  S: 424 → 77). A comparação também mistura k e janela diferentes. A queda de sensibilidade em B continua grande
+  (−58 p.p.): um S ou V isolado quase não muda o histograma da janela (D-26). Resolver isso exige mudar a regra de
+  decisão ou a medida de desvio, não o perfil — decisão do autor (A-08).
+- **Impacto no TC:** Seção 4.6 — tabela A × B desta rodada, ao lado da D-27, dizendo que veio depois de ver DS2.
+
+### D-35 — V com probabilidade alta é alerta sem depender da KL · `aceita` (16/11, A-08 b)
+- **Decisão do autor:** opção (b) da A-08. Muda o Quadro 5: na configuração B, um batimento classificado como V
+  com p(V) ≥ `decision.v_alert_prob` é alerta mesmo com KL ≤ L. Os outros casos não mudam: durante a calibração só
+  há alerta crítico, e S e F continuam dependendo da KL. B continua sendo subconjunto de A. `null` = Quadro 5
+  original.
+- **Ajuste, fixado antes de rodar:** grade k × janela × `v_alert_prob` ∈ {null; 0,5; 0,7; 0,8; 0,9; 0,95; 0,99}
+  no DS1-val, com o modelo da D-32 e o perfil só com N (D-30); mesmo critério da D-26 (menor FP com queda de
+  Se S+V ≤ 15 p.p.). DS2 avaliado uma vez com o ponto escolhido.
+- **Escolha (run `20261116-144416_tune_profile`, 147 pontos):** **k = 2,5, janela 30 s, p(V) ≥ 0,9** — FP 31 → 4,
+  Se S+V 0,340 → 0,200 (−14,0 p.p.). O critério troca o ganho de sensibilidade por FP: com a regra nova, k sobe até
+  a queda bater de novo no limite. No DS1-val as contagens são pequenas (31 FP em A, 350 S+V).
+- **DS2 (run `20261116-145956_eval_system`, protocolo da D-27):**
+
+  | | A | B, D-34 | B, D-35 |
+  |---|---|---|---|
+  | FP | 4 095 | 1 311 | **1 533** (−62,6 %) |
+  | Se S | 0,647 | 0,200 | 0,162 |
+  | Se V | 0,970 | 0,313 | **0,715** |
+  | Se S+V | 0,849 | 0,271 | **0,508** |
+  | alertas/h | 876 | 286 | 419 |
+
+  Wilcoxon: W = 0, p = 6,6·10⁻⁵, mediana B − A = −15; FP(B) < FP(A) em 19 de 22 registros. Latência por bloco p95
+  2,1 ms.
+- **Por registro:** V volta onde a ectopia da calibração silenciava o perfil — 214: 4 → 121 de 212; 221: 9 → 266
+  de 316; 233: 86 → 544 de 692; 210: 36 → 116. Os FP sobem sobretudo no 233 (120 → 446). S cai um pouco
+  (0,200 → 0,162), porque k = 2,5 com janela de 30 s deixa passar menos janelas; o 232 (1 167 S) quase não alerta.
+- **Limitação:** S continua dependendo da KL. Uma regra igual para S não foi testada.
+- **Impacto no TC:** Seção 4.4 — Quadro 5 com a linha nova; Seção 4.6 — tabela desta rodada.
+
 ---
 
 ## Resolvidas
@@ -398,11 +517,11 @@ Toda mudança de parâmetro ou desvio do PLANO entra aqui com data.
 - **A-04** (14/10) μ e σ do limiar por leave-one-out nas subjanelas da calibração → D-23.
 - **A-05** (14/10) Rodada de melhorias do classificador antes de tocar em DS2, só com DS1-val → D-19 a D-21.
 - **A-06** (14/10) Queda máxima de sensibilidade S+V no ajuste de k passa de 5 para 15 p.p. → D-26.
+- **A-07** (07/11) Atenção concentrada em i+1: atenção antes da BiLSTM testada e descartada (D-31); o alerta passa
+  a ser explicado pela relevância por gradiente (D-33).
+- **A-08** (16/11) Sensibilidade de S e V em B: opção (b), V com p(V) ≥ 0,9 é alerta sem depender da KL → D-35.
 
 ## Em aberto
 
-- **A-07** (26/10) Atenção concentrada em i+1 (D-29). O RNF03 e a Seção 4.5 apresentam a atenção como explicação
-  de quais batimentos pesaram na classificação. Com o modelo final ela quase sempre aponta o batimento seguinte, então
-  não serve bem para isso. Opções: (a) manter e descrever no TC que a atenção aprendida se concentra em i+1, como
-  limitação; (b) retreinar com regularização da atenção (por exemplo, entropia), o que muda o classificador e
-  exige refazer F2–F4. Decisão da autora/orientadora; o dashboard mostra a atenção como ela é nos dois casos.
+- **A-09** (16/11) Sensibilidade de S na configuração B continua baixa (0,162 em DS2, D-35). Opções: mesma regra
+  da D-35 para S; ajustar k e janela num conjunto com mais registros que o DS1-val; ou discutir no TC.
