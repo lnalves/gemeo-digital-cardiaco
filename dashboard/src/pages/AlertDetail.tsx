@@ -68,14 +68,15 @@ export function AlertDetail({ sessionId, alertId }: { sessionId: string; alertId
 
       <section className="panel">
         <header>
-          <h2>Trecho do sinal e atenção do modelo</h2>
+          <h2>Trecho do sinal e relevância de cada batimento</h2>
           <span className="small muted">{a.context_samples.length} batimentos de contexto</span>
         </header>
         <p style={{ marginTop: 0 }}>{alertSummary(a.level, a.cls, a.kl, a.L, VT_CONSECUTIVE_V)}</p>
         {fs ? <SegmentChart alert={a} fs={fs} /> : <p className="error">Frequência de amostragem desconhecida.</p>}
         <p className="small muted" style={{ marginBottom: 0 }}>
-          Faixas: um batimento cada; quanto mais escura, maior o peso de atenção que o modelo deu a ele. Linha
-          tracejada: batimento do alerta (i).
+          Faixas: um batimento cada; quanto mais escura, mais aquele batimento mudou a saída do modelo
+          (relevância por gradiente). Linha tracejada: batimento do alerta (i). A sequência inclui o batimento
+          seguinte (i+1), porque a pausa depois de um batimento precoce também é usada.
         </p>
         <AttentionTable alert={a} />
       </section>
@@ -135,7 +136,7 @@ function AttentionTable({ alert }: { alert: AlertMessage }) {
   const center = alert.context_samples.indexOf(alert.sample)
   return (
     <div className="table-wrap" style={{ marginTop: '0.75rem' }}>
-      <table aria-label="Peso de atenção por batimento de contexto">
+      <table aria-label="Relevância e peso de atenção por batimento de contexto">
         <thead>
           <tr>
             <th>Batimento</th>
@@ -145,6 +146,14 @@ function AttentionTable({ alert }: { alert: AlertMessage }) {
           </tr>
         </thead>
         <tbody>
+          {alert.relevance && (
+            <tr>
+              <td>Relevância</td>
+              {alert.relevance.map((w, i) => (
+                <td key={i}>{formatPercent(w, 1)}</td>
+              ))}
+            </tr>
+          )}
           <tr>
             <td>Atenção</td>
             {alert.attention.map((w, i) => (

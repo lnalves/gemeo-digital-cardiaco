@@ -8,7 +8,7 @@ import { FONT, axis, timeAxis, useUPlot } from './uplot'
 const HEIGHT = 300
 const LABEL_BAND = 0.35
 
-/** Signal of the K context beats; band opacity follows the attention weight of each beat. */
+/** Signal of the K context beats; band opacity follows the relevance of each beat (attention in old alerts). */
 export function SegmentChart({ alert, fs }: { alert: AlertMessage; fs: number }) {
   const t = alert.segment.map((_, i) => (alert.segment_t0 + i) / fs)
   const { ref } = useUPlot(
@@ -29,7 +29,7 @@ export function SegmentChart({ alert, fs }: { alert: AlertMessage; fs: number })
         { label: 'ECG (mV)', stroke: () => token('--ink'), width: 1.5, value: (_u, v) => formatNumber(v, 3) },
       ],
       axes: [timeAxis(true), axis({ label: 'mV', size: 50 })],
-      hooks: { drawClear: [(u) => drawAttention(u, alert, fs)], draw: [(u) => drawLabels(u, alert, fs)] },
+      hooks: { drawClear: [(u) => drawWeights(u, alert, fs)], draw: [(u) => drawLabels(u, alert, fs)] },
     }),
     [t, alert.segment],
     [alert, fs],
@@ -39,7 +39,7 @@ export function SegmentChart({ alert, fs }: { alert: AlertMessage; fs: number })
       ref={ref}
       className="chart"
       role="img"
-      aria-label="Trecho do ECG dos batimentos de contexto, sombreados pelo peso de atenção"
+      aria-label="Trecho do ECG dos batimentos de contexto, sombreados pela relevância de cada um"
     />
   )
 }
@@ -50,14 +50,19 @@ function bands(u: uPlot, alert: AlertMessage, fs: number) {
   return edges.map(([a, b]) => [u.valToPos(a / fs, 'x', true), u.valToPos(b / fs, 'x', true)])
 }
 
-function drawAttention(u: uPlot, alert: AlertMessage, fs: number) {
+function beatWeights(alert: AlertMessage): number[] {
+  return alert.relevance ?? alert.attention
+}
+
+function drawWeights(u: uPlot, alert: AlertMessage, fs: number) {
   const ctx = u.ctx
   const { top, height } = u.bbox
-  const max = Math.max(...alert.attention)
+  const weights = beatWeights(alert)
+  const max = Math.max(...weights)
   ctx.save()
   ctx.fillStyle = token('--attention-fill')
   bands(u, alert, fs).forEach(([x0, x1], i) => {
-    ctx.globalAlpha = 0.05 + 0.3 * (alert.attention[i] / max)
+    ctx.globalAlpha = 0.05 + 0.3 * (weights[i] / max)
     ctx.fillRect(x0, top, x1 - x0, height)
   })
   ctx.restore()
@@ -75,7 +80,7 @@ function drawLabels(u: uPlot, alert: AlertMessage, fs: number) {
     ctx.fillStyle = token(i === center ? '--ink' : '--ink-2')
     ctx.font = (i === center ? '600 ' : '') + FONT.replace('12px', `${12 * px}px`)
     ctx.fillText(contextLabel(i, center), (x0 + x1) / 2, top + 6 * px)
-    ctx.fillText(formatPercent(alert.attention[i], 1), (x0 + x1) / 2, top + 22 * px)
+    ctx.fillText(formatPercent(beatWeights(alert)[i], 1), (x0 + x1) / 2, top + 22 * px)
   })
   const x = u.valToPos(alert.sample / fs, 'x', true)
   ctx.strokeStyle = levelColor(alert.level)

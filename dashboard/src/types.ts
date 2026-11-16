@@ -68,6 +68,7 @@ export interface AlertMessage {
   kl: number | null
   L: number | null
   attention: number[]
+  relevance?: number[]
   context_samples: number[]
   segment_t0: number
   segment: number[]
