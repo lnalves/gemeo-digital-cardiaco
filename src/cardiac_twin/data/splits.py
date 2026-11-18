@@ -25,6 +25,15 @@ class Splits:
         return tuple(r for r in self.ds1 if r not in val)
 
 
+def tuning_records(splits: Splits, split: str) -> tuple[str, ...]:
+    """Records for tuning the profile and the decision: DS1-val, or all of DS1 (D-36). Never DS2 (RNF02)."""
+    if split == "val":
+        return tuple(splits.val or ())
+    if split == "ds1":
+        return splits.ds1
+    raise ValueError(f"unknown tuning split {split!r}")
+
+
 def check_interpatient(splits: Splits) -> None:
     """Raise if any record would leak between DS1, DS2 and the paced records (RNF02)."""
     ds1, ds2, paced = set(splits.ds1), set(splits.ds2), set(splits.paced)

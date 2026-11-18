@@ -5,7 +5,7 @@ import csv
 from pathlib import Path
 
 from cardiac_twin.config import ROOT, add_config_argument, load_config
-from cardiac_twin.data.splits import get_splits
+from cardiac_twin.data.splits import get_splits, tuning_records
 from cardiac_twin.evaluation.tuning import tune_profile
 from cardiac_twin.model.inference import BeatClassifier
 from cardiac_twin.runs import create_run, write_json
@@ -18,7 +18,7 @@ def main() -> None:
     args = parser.parse_args()
     cfg = load_config(args.config)
     model_run = (args.run or ROOT / cfg.server.model_run).resolve()
-    records = get_splits(cfg.data).val
+    records = tuning_records(get_splits(cfg.data), cfg.profile.tuning_split)
 
     out = create_run(cfg, "tune_profile", extra={"model_run": model_run.name, "records": list(records)})
     classifier = BeatClassifier.load(model_run, cfg.data.classes, cfg.model.batch_size)

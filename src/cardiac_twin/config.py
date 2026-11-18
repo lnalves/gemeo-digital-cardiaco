@@ -126,6 +126,7 @@ class ProfileConfig:
     tuning_grid: TuningGridConfig
     max_sensitivity_drop_pp: float
     reference_classes: tuple[str, ...]
+    tuning_split: str
 
 
 @dataclasses.dataclass(frozen=True)

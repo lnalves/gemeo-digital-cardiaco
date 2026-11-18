@@ -6,7 +6,13 @@ import re
 import pytest
 
 from cardiac_twin.config import ROOT, load_config
-from cardiac_twin.data.splits import Splits, check_interpatient, get_splits, select_val_records
+from cardiac_twin.data.splits import (
+    Splits,
+    check_interpatient,
+    get_splits,
+    select_val_records,
+    tuning_records,
+)
 
 CFG = load_config()
 
@@ -83,3 +89,11 @@ def test_ds2_is_only_referenced_by_allowed_files():
 def test_splits_dataclass_train_excludes_val():
     s = Splits(ds1=("1", "2", "3"), ds2=("4",), paced=(), val=("2",))
     assert s.train == ("1", "3")
+
+
+@pytest.mark.parametrize("split", ["val", "ds1"])
+def test_tuning_records_never_include_ds2(split):
+    s = get_splits(CFG.data)
+    records = tuning_records(s, split)
+    assert records and not set(records) & set(s.ds2)
+    assert set(records) <= set(s.ds1)
