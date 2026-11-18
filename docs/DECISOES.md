@@ -537,6 +537,40 @@ toda escolha usam só DS1-val; DS2 só é lido por `scripts/evaluate_*.py`. Trei
   calibração e a KL quase não passa de L; o ajuste de k e janela não resolve isso.
 - **Impacto no TC:** Seção 4.5 — ajuste no DS1 inteiro e o viés; Seção 4.6 — tabela desta rodada.
 
+### D-37 — Mesma regra para S: S com probabilidade alta é alerta sem depender da KL · `aceita` (18/11, A-09)
+- **Decisão do autor:** testar a regra da D-35 também para S. `decision.alert_prob` passa a ter um limiar por
+  classe (`{V: …, S: …}`; `null` desliga). F continua dependendo da KL.
+- **Ajuste, fixado antes de rodar:** 22 registros do DS1 (D-36); grade k (7) × janela {30, 60, 90} s ×
+  p(V) ∈ {null; 0,8; 0,9; 0,95} × p(S) ∈ {null; 0,7; 0,8; 0,9; 0,95; 0,99} = 504 pontos; critério da D-26. Se o
+  ponto escolhido tiver p(S) = null, a regra para S não é adotada. DS2 avaliado uma vez.
+- **Tempo:** o ajuste usa `CachedClassifier`, que guarda a saída do modelo por entrada. As entradas do modelo não
+  dependem de k, janela ou limiares, então cada ponto da grade repete as mesmas chamadas; o pipeline não muda
+  (regra 2). Replay do 208: 3,1 s → 0,46 s, mesmos alertas.
+- **Escolha (run `20261118-170343_tune_profile`):** **k = 3,0, janela 30 s, p(V) ≥ 0,8, p(S) ≥ 0,99** — DS1: FP
+  177 (−76 %), Se S+V 0,787 (−14,6 p.p.). k fica no topo da grade: o critério troca o ganho de sensibilidade da
+  regra por FP.
+- **DS2 (run `20261118-181633_eval_system`):**
+
+  | | A | B, D-36 | B, D-37 |
+  |---|---|---|---|
+  | FP | 4 095 | 1 949 (−52,4 %) | **1 246 (−69,6 %)** |
+  | Se S | 0,647 | 0,188 | 0,160 |
+  | Se V | 0,970 | 0,841 | 0,788 |
+  | Se S+V | 0,849 | 0,596 | 0,553 |
+  | alertas/h | 876 | 509 | 409 |
+
+  Wilcoxon: W = 0, p = 4,4·10⁻⁵, mediana B − A = −15; FP(B) < FP(A) em 20 de 22 registros. Latência por bloco p95
+  1,9 ms.
+- **A regra para S quase não age em DS2:** dos S que o classificador acerta em DS2, só 0,1 % têm p(S) ≥ 0,99
+  (mediana 0,76; run `20261107-145449_eval_classifier_focal`). Nos registros de treino do DS1 o modelo é
+  confiante demais em S, e o ajuste escolheu um limiar que só existe lá — é o viés previsto na D-36. A queda de FP
+  em relação à D-36 vem de k = 3,0 (233: 734 → 236; 213: 321 → 176), com perda de V (233: 593 → 524). O 232
+  continua sem alertas de S (1 de 1 167).
+- **Decisão:** manter o ponto escolhido, como fixado antes de rodar. Para o TC, a regra para S deve ser descrita
+  como testada e sem efeito em DS2. Um limiar de S escolhido em dados que o classificador não viu (DS1-val) não
+  teria esse viés, mas o DS1-val tem só 142 S.
+- **Impacto no TC:** Seção 4.6 — tabela desta rodada e o efeito do viés do ajuste no DS1.
+
 ---
 
 ## Resolvidas
@@ -554,6 +588,7 @@ toda escolha usam só DS1-val; DS2 só é lido por `scripts/evaluate_*.py`. Trei
 
 ## Em aberto
 
-- **A-09** (16/11) Sensibilidade de S na configuração B continua baixa: 0,162 (D-35) e 0,188 com o ajuste no DS1
-  (D-36). O 232 concentra 73 % dos S de DS2. Opções que faltam: mesma regra da D-35 para S (precisão de S em DS2
-  é 0,586, então os FP sobem); ou discutir no TC.
+- **A-09** (18/11) Sensibilidade de S na configuração B continua baixa: 0,162 (D-35), 0,188 (D-36) e 0,160 com
+  a regra para S (D-37). O 232 concentra 73 % dos S de DS2. O classificador não dá a S a confiança que dá a V
+  (mediana de p(S) 0,76 nos S corretos de DS2), então a regra só agiria com um limiar baixo, com mais FP. Resta
+  discutir no TC ou escolher outra medida de desvio para S.
