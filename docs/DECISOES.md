@@ -506,6 +506,37 @@ toda escolha usam só DS1-val; DS2 só é lido por `scripts/evaluate_*.py`. Trei
 - **Limitação:** S continua dependendo da KL. Uma regra igual para S não foi testada.
 - **Impacto no TC:** Seção 4.4 — Quadro 5 com a linha nova; Seção 4.6 — tabela desta rodada.
 
+### D-36 — Ajuste de k, janela e p(V) nos 22 registros do DS1 · `aceita` (16/11, A-09)
+- **Contexto:** o DS1-val tem 4 registros, 31 FP em A e nenhum com o padrão de ectopia na calibração (D-34); o
+  critério escolhe entre pontos que diferem em 2 ou 3 FP.
+- **Decisão do autor:** ajustar no DS1 inteiro (`profile.tuning_split: ds1`). DS2 continua fora (RNF02; teste
+  `test_tuning_records_never_include_ds2`). Mesma grade e mesmo critério da D-35, modelo da D-32, fixados antes de
+  rodar.
+- **Viés:** 18 dos 22 registros são do treino do classificador, onde ele erra menos que em pacientes novos. A em
+  DS1 é otimista (menos FP, mais Se), e o ponto escolhido pode ser mais agressivo que o ideal para DS2. O que o
+  ajuste mede (perfil, KL, regra de decisão) não é treinado.
+- **Escolha (run `20261116-151131_tune_profile`):** **k = 2,0, janela 30 s, p(V) ≥ 0,8** — A: FP 724, Se S+V
+  0,932; B: FP 216 (−70 %), Se S+V 0,784 (−14,8 p.p.). Sem a regra de V, o mesmo k perde 48 p.p.: o DS1 inteiro
+  mostra o padrão de ectopia na calibração que o DS1-val não tinha.
+- **DS2 (run `20261116-165157_eval_system`):**
+
+  | | A | B, D-35 (ajuste no DS1-val) | B, D-36 (ajuste no DS1) |
+  |---|---|---|---|
+  | FP | 4 095 | 1 533 (−62,6 %) | 1 949 (−52,4 %) |
+  | Se S | 0,647 | 0,162 | 0,188 |
+  | Se V | 0,970 | 0,715 | **0,841** |
+  | Se S+V | 0,849 | 0,508 | **0,596** |
+  | alertas/h | 876 | 419 | 509 |
+
+  Wilcoxon: W = 0, p = 6,5·10⁻⁵, mediana B − A = −14,5; FP(B) < FP(A) em 19 de 22 registros. Latência por bloco
+  p95 2,8 ms.
+- **Leitura:** a queda de S+V em DS2 (−25 p.p.) fica mais perto da prevista no ajuste (−15 p.p.) do que na D-35
+  (−34 p.p. contra −14 p.p.). V sobe em quase todos os registros (200: 477 → 629; 221: 266 → 303). Os FP a mais vêm
+  sobretudo do 233 (446 → 734) e do 213 (262 → 321).
+- **S continua baixo:** o 232 tem 1 167 dos 1 608 S; A alerta 725 e B só 31. Os S do 232 são frequentes desde a
+  calibração e a KL quase não passa de L; o ajuste de k e janela não resolve isso.
+- **Impacto no TC:** Seção 4.5 — ajuste no DS1 inteiro e o viés; Seção 4.6 — tabela desta rodada.
+
 ---
 
 ## Resolvidas
@@ -523,5 +554,6 @@ toda escolha usam só DS1-val; DS2 só é lido por `scripts/evaluate_*.py`. Trei
 
 ## Em aberto
 
-- **A-09** (16/11) Sensibilidade de S na configuração B continua baixa (0,162 em DS2, D-35). Opções: mesma regra
-  da D-35 para S; ajustar k e janela num conjunto com mais registros que o DS1-val; ou discutir no TC.
+- **A-09** (16/11) Sensibilidade de S na configuração B continua baixa: 0,162 (D-35) e 0,188 com o ajuste no DS1
+  (D-36). O 232 concentra 73 % dos S de DS2. Opções que faltam: mesma regra da D-35 para S (precisão de S em DS2
+  é 0,586, então os FP sobem); ou discutir no TC.
