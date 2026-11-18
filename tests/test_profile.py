@@ -152,7 +152,7 @@ def test_monitor_feedback_updates_version():
 
 def test_monitor_threshold_uses_k_from_config():
     t, f = _beats(CFG.calibration_seconds + 10)
-    m1, m3 = ProfileMonitor(CFG), ProfileMonitor(dataclasses.replace(CFG, k=3.0))
+    m1, m3 = ProfileMonitor(dataclasses.replace(CFG, k=1.0)), ProfileMonitor(dataclasses.replace(CFG, k=3.0))
     _feed(m1, t, f, 1.0)
     _feed(m3, t, f, 1.0)
     assert m3.threshold > m1.threshold
