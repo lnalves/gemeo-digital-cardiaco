@@ -537,7 +537,7 @@ toda escolha usam só DS1-val; DS2 só é lido por `scripts/evaluate_*.py`. Trei
   calibração e a KL quase não passa de L; o ajuste de k e janela não resolve isso.
 - **Impacto no TC:** Seção 4.5 — ajuste no DS1 inteiro e o viés; Seção 4.6 — tabela desta rodada.
 
-### D-37 — Mesma regra para S: S com probabilidade alta é alerta sem depender da KL · `aceita` (18/11, A-09)
+### D-37 — Mesma regra para S: S com probabilidade alta é alerta sem depender da KL · `revertida` (18/11, A-09)
 - **Decisão do autor:** testar a regra da D-35 também para S. `decision.alert_prob` passa a ter um limiar por
   classe (`{V: …, S: …}`; `null` desliga). F continua dependendo da KL.
 - **Ajuste, fixado antes de rodar:** 22 registros do DS1 (D-36); grade k (7) × janela {30, 60, 90} s ×
@@ -566,9 +566,12 @@ toda escolha usam só DS1-val; DS2 só é lido por `scripts/evaluate_*.py`. Trei
   confiante demais em S, e o ajuste escolheu um limiar que só existe lá — é o viés previsto na D-36. A queda de FP
   em relação à D-36 vem de k = 3,0 (233: 734 → 236; 213: 321 → 176), com perda de V (233: 593 → 524). O 232
   continua sem alertas de S (1 de 1 167).
-- **Decisão:** manter o ponto escolhido, como fixado antes de rodar. Para o TC, a regra para S deve ser descrita
-  como testada e sem efeito em DS2. Um limiar de S escolhido em dados que o classificador não viu (DS1-val) não
-  teria esse viés, mas o DS1-val tem só 142 S.
+- **Decisão do autor (18/11):** aceitar a sensibilidade baixa de S como limitação e reverter este ajuste. A
+  config volta ao ponto da D-36 (k = 2,0, janela 30 s, `alert_prob: {V: 0,8, S: null}`). O código do limiar por
+  classe e o `CachedClassifier` ficam: com `S: null` reproduzem a D-36 em DS2 (run `20261118-182353_eval_system`:
+  FP 1 949, Se S 0,188, Se V 0,841, Se S+V 0,596 — os mesmos números).
+- **Para o TC:** a regra para S foi testada e não teve efeito em DS2. Um limiar de S escolhido em dados que o
+  classificador não viu (DS1-val) não teria esse viés, mas o DS1-val tem só 142 S.
 - **Impacto no TC:** Seção 4.6 — tabela desta rodada e o efeito do viés do ajuste no DS1.
 
 ---
@@ -585,10 +588,11 @@ toda escolha usam só DS1-val; DS2 só é lido por `scripts/evaluate_*.py`. Trei
 - **A-07** (07/11) Atenção concentrada em i+1: atenção antes da BiLSTM testada e descartada (D-31); o alerta passa
   a ser explicado pela relevância por gradiente (D-33).
 - **A-08** (16/11) Sensibilidade de S e V em B: opção (b), V com p(V) ≥ 0,9 é alerta sem depender da KL → D-35.
+- **A-09** (18/11) Sensibilidade de S em B (0,188 em DS2, D-36): ajuste no DS1 inteiro (D-36) e regra para S
+  (D-37, revertida) não resolveram. Aceita como limitação, discutida no TC: o perfil não detecta S isolados nem S
+  frequentes desde a calibração (o 232 tem 73 % dos S de DS2), e o classificador não dá a S confiança suficiente
+  para alertar sem a KL (mediana de p(S) 0,76 nos S corretos de DS2). Config final = D-36.
 
 ## Em aberto
 
-- **A-09** (18/11) Sensibilidade de S na configuração B continua baixa: 0,162 (D-35), 0,188 (D-36) e 0,160 com
-  a regra para S (D-37). O 232 concentra 73 % dos S de DS2. O classificador não dá a S a confiança que dá a V
-  (mediana de p(S) 0,76 nos S corretos de DS2), então a regra só agiria com um limiar baixo, com mais FP. Resta
-  discutir no TC ou escolher outra medida de desvio para S.
+Nenhuma.
