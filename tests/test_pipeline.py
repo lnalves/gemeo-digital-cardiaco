@@ -109,16 +109,16 @@ def test_only_critical_alerts_during_calibration():
     assert states == ["monitoring"]
 
 
-@pytest.mark.parametrize("v_alert_prob", [None, 0.9])
-def test_profile_alerts_are_a_subset_of_classifier_alone(v_alert_prob):
-    cfg = dataclasses.replace(CFG, decision=dataclasses.replace(CFG.decision, v_alert_prob=v_alert_prob))
+@pytest.mark.parametrize("alert_prob", [{"V": None, "S": None}, {"V": 0.9, "S": None}])
+def test_profile_alerts_are_a_subset_of_classifier_alone(alert_prob):
+    cfg = dataclasses.replace(CFG, decision=dataclasses.replace(CFG.decision, alert_prob=alert_prob))
     _, x = _record("119", 10)
     a, _, _ = _run(x, FS, use_profile=False, cfg=cfg)
     b, _, _ = _run(x, FS, use_profile=True, cfg=cfg)
     alerts_a = {e.sample for e in a if isinstance(e, Alert)}
     alerts_b = {e.sample for e in b if isinstance(e, Alert)}
     assert alerts_b <= alerts_a
-    if v_alert_prob is None:
+    if alert_prob["V"] is None:
         assert len(alerts_a) > len(alerts_b)
     else:
         v = {

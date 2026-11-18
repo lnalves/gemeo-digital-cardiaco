@@ -109,7 +109,8 @@ class EvaluationConfig:
 class TuningGridConfig:
     k: tuple[float, ...]
     window_seconds: tuple[int, ...]
-    v_alert_prob: tuple[float | None, ...]
+    alert_prob_v: tuple[float | None, ...]
+    alert_prob_s: tuple[float | None, ...]
 
 
 @dataclasses.dataclass(frozen=True)
@@ -133,7 +134,7 @@ class ProfileConfig:
 class DecisionConfig:
     vt_consecutive_v: int
     episode_gap_s: float
-    v_alert_prob: float | None
+    alert_prob: dict[str, float | None]
 
 
 @dataclasses.dataclass(frozen=True)

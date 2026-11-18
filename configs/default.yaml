@@ -92,21 +92,22 @@ profile:
   n_bins: 20                 # + 2 bins de transbordo (D-05)
   range_percentiles: [1, 99]
   eps: 1.0e-6
-  window_seconds: 30         # ajustado no DS1: run 20261116-151131_tune_profile (D-36)
+  window_seconds: 30         # ajustado no DS1: run 20261118-170343_tune_profile (D-37)
   step_seconds: 10
-  k: 2.0                     # ajustado no DS1: run 20261116-151131_tune_profile (D-36)
+  k: 3.0                     # ajustado no DS1: run 20261118-170343_tune_profile (D-37)
   alpha: 0.1                 # taxa de atualização (Eq. 10)
   tuning_grid:
     k: [0.0, 0.5, 1.0, 1.5, 2.0, 2.5, 3.0]
     window_seconds: [30, 60, 90]
-    v_alert_prob: [null, 0.5, 0.7, 0.8, 0.9, 0.95, 0.99]   # null = Quadro 5 original (D-35)
+    alert_prob_v: [null, 0.8, 0.9, 0.95]                  # null = Quadro 5 original (D-35, D-37)
+    alert_prob_s: [null, 0.7, 0.8, 0.9, 0.95, 0.99]
   tuning_split: ds1          # val = 4 registros do DS1-val | ds1 = os 22 do DS1 (D-36)
   max_sensitivity_drop_pp: 15.0   # 5 p.p. só admitia k = 0 (−4 % de FP) no DS1-val (D-26, A-06)
   reference_classes: ["N"]   # classes previstas que formam o perfil; as 5 classes = perfil de todos os batimentos (D-30)
 
 decision:
   vt_consecutive_v: 3
-  v_alert_prob: 0.8          # em B, V com p(V) ≥ 0,8 é alerta sem a KL; null desliga (D-35, D-36)
+  alert_prob: {V: 0.8, S: 0.99}   # em B, classe com p ≥ valor é alerta sem a KL; null desliga (D-35 a D-37)
   episode_gap_s: 10
 
 engine:

@@ -84,17 +84,21 @@ def test_window_rule(has_non_n, kl, level):
 
 
 @pytest.mark.parametrize(
-    "cls, v_prob, v_alert_prob, kl, level",
+    "cls, prob, alert_prob, kl, level",
     [
-        ("V", 0.95, 0.9, 0.1, ALERT),
-        ("V", 0.9, 0.9, None, ALERT),
-        ("V", 0.85, 0.9, 0.1, ATTENTION),
-        ("V", 0.99, None, 0.1, ATTENTION),
-        ("S", 0.0, 0.9, 0.1, ATTENTION),
-        ("V", 0.95, 0.9, 2.0, ALERT),
+        ("V", 0.95, {"V": 0.9}, 0.1, ALERT),
+        ("V", 0.9, {"V": 0.9}, None, ALERT),
+        ("V", 0.85, {"V": 0.9}, 0.1, ATTENTION),
+        ("V", 0.99, {"V": None}, 0.1, ATTENTION),
+        ("S", 0.99, {"V": 0.9}, 0.1, ATTENTION),
+        ("S", 0.95, {"V": 0.9, "S": 0.9}, 0.1, ALERT),
+        ("S", 0.85, {"V": 0.9, "S": 0.9}, 0.1, ATTENTION),
+        ("F", 0.99, {"V": 0.9, "S": 0.9}, 0.1, ATTENTION),
+        ("V", 0.95, {"V": 0.9}, 2.0, ALERT),
+        ("N", 0.99, {"N": 0.5}, 2.0, NORMAL),
     ],
 )
-def test_confident_v_is_an_alert_without_the_profile(cls, v_prob, v_alert_prob, kl, level):
+def test_confident_class_is_an_alert_without_the_profile(cls, prob, alert_prob, kl, level):
     got = decide_beat(
         cls,
         1,
@@ -103,8 +107,8 @@ def test_confident_v_is_an_alert_without_the_profile(cls, v_prob, v_alert_prob, 
         use_profile=True,
         calibrating=False,
         vt_consecutive_v=VT,
-        v_prob=v_prob,
-        v_alert_prob=v_alert_prob,
+        prob=prob,
+        alert_prob=alert_prob,
     )
     assert got == level
 
@@ -118,7 +122,7 @@ def test_confident_v_waits_for_the_end_of_calibration():
         use_profile=True,
         calibrating=True,
         vt_consecutive_v=VT,
-        v_prob=1.0,
-        v_alert_prob=0.5,
+        prob=1.0,
+        alert_prob={"V": 0.5},
     )
     assert got == NORMAL

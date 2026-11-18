@@ -148,3 +148,35 @@ def test_processing_time_p95_is_below_the_budget():
     r = replay_record(CFG, clf, "205", ROOT / CFG.data.raw_dir, use_profile=True, rpeak_source="detector")
     assert np.percentile(r.push_seconds * 1000, 95) < CFG.evaluation.latency_budget_ms
     assert np.percentile(r.beat_latency_s * 1000, 95) < CFG.evaluation.latency_budget_ms
+
+
+def test_cached_classifier_returns_the_same_outputs():
+    from cardiac_twin.evaluation.tuning import CachedClassifier
+
+    class Counting:
+        classes = ("N", "S", "V", "F", "Q")
+        calls = 0
+
+        def predict(self, beats, rr):
+            self.calls += 1
+            return beats.sum(axis=(1, 2)), rr, beats[:, :, 0]
+
+        def relevance(self, beats, rr, cls):
+            self.calls += 1
+            return beats[:, :, 0] * np.asarray(cls)[:, None]
+
+    inner = Counting()
+    cached = CachedClassifier(inner)
+    x = np.random.default_rng(0).standard_normal((3, 5, 4))
+    rr = np.ones((3, 5, 2))
+    first = cached.predict(x, rr)
+    again = cached.predict(x.copy(), rr.copy())
+    assert inner.calls == 1
+    for a, b in zip(first, again, strict=True):
+        np.testing.assert_array_equal(a, b)
+    cached.predict(x + 1, rr)
+    assert inner.calls == 2
+    np.testing.assert_array_equal(cached.relevance(x, rr, [1, 2, 3]), inner.relevance(x, rr, [1, 2, 3]))
+    cached.relevance(x, rr, [1, 2, 3])
+    cached.relevance(x, rr, [0, 2, 3])
+    assert inner.calls == 5

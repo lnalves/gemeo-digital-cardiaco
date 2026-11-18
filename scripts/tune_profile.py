@@ -37,7 +37,8 @@ def main() -> None:
     for row in table:
         mark = "*" if row is summary["choice"] else " "
         print(
-            f"{mark} k={row['k']:.1f} janela={row['window_seconds']:3d} s  p(V)≥{row['v_alert_prob']}  "
+            f"{mark} k={row['k']:.1f} janela={row['window_seconds']:3d} s  "
+            f"p(V)≥{row['alert_prob_v']}  p(S)≥{row['alert_prob_s']}  "
             f"FP={row['fp_b']:5d} "
             f"({row['fp_reduction']:+.0%})  Se S+V={row['sensitivity_sv_b']:.3f}  "
             f"queda={row['sensitivity_drop_pp']:5.1f} p.p.  {'ok' if row['feasible'] else '--'}"

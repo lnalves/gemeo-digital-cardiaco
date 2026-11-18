@@ -16,7 +16,6 @@ from cardiac_twin.decision.rules import (
     ALERT,
     CRITICAL,
     NORMAL_CLASS,
-    VENTRICULAR_CLASS,
     VRunCounter,
     decide_beat,
     decide_window,
@@ -118,7 +117,6 @@ class StreamingPipeline:
         self._pending_windows: deque[WindowScore] = deque()
         self._monitor = ProfileMonitor(cfg.profile)
         self._vrun = VRunCounter()
-        self._v_index = cfg.data.classes.index(VENTRICULAR_CLASS)
         self._alerts: dict[str, WindowScore | None] = {}
         self._episode = 0
         self._last_alert_t: float | None = None
@@ -279,8 +277,8 @@ class StreamingPipeline:
                 use_profile=self.use_profile,
                 calibrating=score is None,
                 vt_consecutive_v=self.cfg.decision.vt_consecutive_v,
-                v_prob=float(p[self._v_index]),
-                v_alert_prob=self.cfg.decision.v_alert_prob,
+                prob=float(p[int(k)]),
+                alert_prob=self.cfg.decision.alert_prob,
             )
             stamp = self._stamp(ctx)
             common = dict(sample=beat.sample, t=beat.t, cls=cls, prob=p.tolist(), attention=a.tolist())
