@@ -78,6 +78,5 @@ uv run ruff check . && uv run ruff format .
 - Comece cada sessão lendo `docs/PLANO.md` e localizando a primeira tarefa não marcada.
 - Antes de codar uma fase, releia a seção correspondente de `docs/ARQUITETURA.md`.
 - Ao concluir uma tarefa: rode os testes da fase, marque `[x]` no PLANO e anote desvios em `docs/DECISOES.md`.
-- Ao fim de cada fase, gere o "Resumo para o TC" pedido no PLANO (texto curto em português, pronto para a Seção 4.5/4.6).
 - Dúvida que muda resultado do TC (protocolo, métrica, regra de decisão)? **Pare e pergunte.** Dúvida de implementação
   interna? Decida, documente em `DECISOES.md` e siga.

@@ -3,7 +3,7 @@
 **Prazo duro:** 28/10/2026 — entrega do TC até o Cap. 4 inclusive (Seções 4.5 Implementação e 4.6 Testes precisam
 de conteúdo real). Prioridade: **números da 4.6 primeiro** (F1–F4), interface depois (F5–F6).
 
-Marque `[x]` ao concluir. Cada fase termina com testes verdes e um "Resumo para o TC".
+Marque `[x]` ao concluir. Cada fase termina com testes verdes.
 
 | Fase | Entrega | Janela | Bloqueia |
 |---|---|---|---|
@@ -48,9 +48,6 @@ Marque `[x]` ao concluir. Cada fase termina com testes verdes e um "Resumo para 
 sensibilidade > 99 % e VPP > 99 % em 3 registros limpos de DS1 (112, 115, 122 — D-16); largura QRS mediana em 60–200 ms em
 ≥ 90 % dos registros; contagens por classe batem com a literatura (DS1 ≈ 51 mil, DS2 ≈ 49,7 mil batimentos).
 
-**Resumo para o TC:** contagem de batimentos por classe em DS1/DS2 (tabela), parâmetros do filtro, janela do
-batimento, método de largura do QRS.
-
 ## F2 — Classificador
 
 - [x] `model/architecture.py` — conforme ARQUITETURA §4; `build_model(cfg)` e `build_inference_model` (expõe atenção).
@@ -70,9 +67,6 @@ determinístico.
 **Referência de sanidade (interpaciente, DS2):** literatura reporta acurácia ~ 0,90–0,95, sensibilidade de S
 frequentemente < 0,6. Resultado muito acima disso → procurar vazamento antes de comemorar.
 
-**Resumo para o TC:** figura da rede, hiperparâmetros, tempo de treino e hardware, tabela de métricas DS2,
-matriz de confusão.
-
 ## F3 — Perfil e decisão
 
 - [x] `profile/histogram.py` — bins por feature (p1–p99 + transbordo), `histogram(values, bins, eps)`.
@@ -85,8 +79,6 @@ matriz de confusão.
 
 **Testes:** KL ≥ 0, KL(P,P)=0, finita com bins vazios; perfil atualizado soma 1 e fica entre Q e P; tabela-verdade
 completa do Quadro 5 (parametrizada); 3 V consecutivos → crítico mesmo com KL ≤ L e durante calibração; A ignora KL.
-
-**Resumo para o TC:** valores finais de n_bins, ε, janela, passo, k, α e o critério de escolha.
 
 ## F4 — Engine e avaliação do sistema  ← **números da Seção 4.6**
 
@@ -103,9 +95,6 @@ completa do Quadro 5 (parametrizada); 3 V consecutivos → crítico mesmo com KL
 **Testes:** pipeline em blocos ≡ pipeline com sinal inteiro (mesmas classes); nenhum evento antes do fim da
 calibração exceto crítico; FP de A ≥ FP de B por construção (B é subconjunto de A) — se falhar, há bug;
 latência p95 < 500 ms em CPU.
-
-**Resumo para o TC:** tabela A × B (FP, FP/h, sensibilidade S e V, alertas/h, latência p50/p95, atraso
-algorítmico médio), p-valor, 2 figuras, 1 parágrafo honesto sobre o custo em sensibilidade.
 
 ## F5 — Servidor, simulador, armazenamento
 
