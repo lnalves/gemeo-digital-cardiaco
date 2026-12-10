@@ -43,18 +43,17 @@ class ChunkIn(BaseModel):
     samples: list[float]
 
 
-class EndIn(BaseModel):
-    type: Literal["end"]
-
-
 class Hello(BaseModel):
     type: Literal["hello"] = "hello"
     next_t0: int
 
 
+ControlAction = Literal["pause", "resume", "stop"]
+
+
 class Control(BaseModel):
     type: Literal["control"] = "control"
-    action: Literal["pause", "resume", "stop"]
+    action: ControlAction
 
 
 def event_message(event: Event, fs: int) -> dict[str, Any] | None:

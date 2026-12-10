@@ -20,7 +20,7 @@ from cardiac_twin.engine.events import (
     StateChange,
 )
 from cardiac_twin.engine.pipeline import StreamingPipeline
-from cardiac_twin.server.schemas import alert_message, event_message
+from cardiac_twin.server.schemas import Control, ControlAction, alert_message, event_message
 from cardiac_twin.storage.db import Database
 
 Status = Literal["running", "paused", "stopped"]
@@ -151,10 +151,10 @@ class Session:
                     queue.get_nowait()
                 queue.put_nowait(None)
 
-    async def control(self, action: str) -> None:
+    async def control(self, action: ControlAction) -> None:
         if self.source is not None:
             try:
-                await self.source.send_json({"type": "control", "action": action})
+                await self.source.send_json(Control(action=action).model_dump())
             except Exception:
                 self.source = None  # the source went away; it gets the state again in `hello` on reconnect
 
