@@ -7,7 +7,6 @@ artifacts/*
 *.keras
 *.h5
 *.npz
-Claude outputs
 
 # python
 __pycache__/

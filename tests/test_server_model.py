@@ -74,7 +74,7 @@ def _of(messages, kind):
 
 @pytest.mark.parametrize("use_profile", [True, False], ids=["B", "A"])
 def test_server_gives_the_offline_replay_results(client, classifier, signal, use_profile):
-    """Rule 2: the server and the evaluation of Section 4.6 run the same pipeline on the same record."""
+    """The server and the evaluation of Section 4.6 run the same pipeline on the same record."""
     c, db = client
     sid, messages, round_trip_ms = _stream(c, {"use_profile": use_profile}, signal)
     offline = replay_record(
