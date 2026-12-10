@@ -1,7 +1,8 @@
 # scripts/
 
 CLIs finas: só fazem parse de argumentos e chamam funções de `cardiac_twin`. Nenhuma lógica de negócio aqui.
-Todos aceitam `--config` (padrão: `configs/default.yaml`).
+Aceitam `--config` (padrão: `configs/default.yaml`), exceto `evaluate_classifier.py`, que usa a config gravada
+no run de treino.
 
 | Etapa | Script | Função |
 |---|---|---|

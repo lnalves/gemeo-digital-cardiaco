@@ -65,68 +65,60 @@ def per_record_row(
     return row
 
 
-def wilcoxon_fp(fp_a: Sequence[int], fp_b: Sequence[int], alpha: float) -> dict[str, Any]:
-    """Paired one-sided Wilcoxon signed-rank test, H1: FP(B) < FP(A).
+def _wilcoxon(x: Sequence[float], y: Sequence[float], alternative: str, alpha: float) -> dict[str, Any]:
+    """Paired Wilcoxon signed-rank test on the differences x − y.
 
-    Zero differences are dropped (zero_method="wilcox"). W is the sum of the ranks of the positive
-    differences B − A. The exact distribution is valid only without zeros and ties; otherwise the
-    normal approximation is used.
+    Zero differences are dropped (zero_method="wilcox"). The exact distribution is valid only without
+    zeros and ties; otherwise the normal approximation is used.
     """
-    a = np.asarray(fp_a, dtype=float)
-    b = np.asarray(fp_b, dtype=float)
-    diff = b - a
+    x = np.asarray(x, dtype=float)
+    y = np.asarray(y, dtype=float)
+    diff = x - y
     out: dict[str, Any] = {
-        "hypothesis": "FP(B) < FP(A)",
         "n_pairs": int(len(diff)),
         "n_nonzero": int(np.count_nonzero(diff)),
         "n_tied": int(len(diff) - len(np.unique(np.abs(diff)))),
-        "median_diff_b_minus_a": float(np.median(diff)),
         "alpha": alpha,
         "scipy": scipy.__version__,
     }
     if out["n_nonzero"] == 0:
         return {**out, "w": None, "p_value": None, "significant": False}
     method = "exact" if out["n_nonzero"] == len(diff) and out["n_tied"] == 0 else "approx"
-    res = stats.wilcoxon(b, a, zero_method="wilcox", alternative="less", method=method)
+    res = stats.wilcoxon(x, y, zero_method="wilcox", alternative=alternative, method=method)
     return {
         **out,
         "method": method,
         "w": float(res.statistic),
         "p_value": float(res.pvalue),
         "significant": bool(res.pvalue < alpha),
+    }
+
+
+def wilcoxon_fp(fp_a: Sequence[int], fp_b: Sequence[int], alpha: float) -> dict[str, Any]:
+    """Paired one-sided Wilcoxon signed-rank test, H1: FP(B) < FP(A).
+
+    W is the sum of the ranks of the positive differences B − A.
+    """
+    diff = np.asarray(fp_b, dtype=float) - np.asarray(fp_a, dtype=float)
+    return {
+        "hypothesis": "FP(B) < FP(A)",
+        "median_diff_b_minus_a": float(np.median(diff)),
+        **_wilcoxon(fp_b, fp_a, "less", alpha),
     }
 
 
 def wilcoxon_two_sided(x_b: Sequence[float], x_c: Sequence[float], alpha: float) -> dict[str, Any]:
     """Paired two-sided Wilcoxon signed-rank test, H1: B ≠ C.
 
-    B and C are not nested, so neither direction holds by construction. Zero differences are dropped;
-    with zeros or ties the normal approximation is used.
+    B and C are not nested, so neither direction holds by construction.
     """
-    b = np.asarray(x_b, dtype=float)
-    c = np.asarray(x_c, dtype=float)
-    diff = b - c
-    out: dict[str, Any] = {
+    diff = np.asarray(x_b, dtype=float) - np.asarray(x_c, dtype=float)
+    return {
         "hypothesis": "B ≠ C",
-        "n_pairs": int(len(diff)),
-        "n_nonzero": int(np.count_nonzero(diff)),
-        "n_tied": int(len(diff) - len(np.unique(np.abs(diff)))),
         "median_diff_b_minus_c": float(np.median(diff)),
         "records_b_below_c": int((diff < 0).sum()),
         "records_c_below_b": int((diff > 0).sum()),
-        "alpha": alpha,
-        "scipy": scipy.__version__,
-    }
-    if out["n_nonzero"] == 0:
-        return {**out, "w": None, "p_value": None, "significant": False}
-    method = "exact" if out["n_nonzero"] == len(diff) and out["n_tied"] == 0 else "approx"
-    res = stats.wilcoxon(b, c, zero_method="wilcox", alternative="two-sided", method=method)
-    return {
-        **out,
-        "method": method,
-        "w": float(res.statistic),
-        "p_value": float(res.pvalue),
-        "significant": bool(res.pvalue < alpha),
+        **_wilcoxon(x_b, x_c, "two-sided", alpha),
     }
 
 
