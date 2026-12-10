@@ -1,4 +1,4 @@
-"""Inter-patient protocol (RNF02). Do not remove: CLAUDE.md, rule 1."""
+"""Inter-patient protocol (RNF02). Do not remove this test."""
 
 import dataclasses
 import re

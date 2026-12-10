@@ -1,4 +1,4 @@
-"""Run directories: artifacts/runs/<YYYYMMDD-HHMMSS>_<name>/, never overwritten (CLAUDE.md, rule 7)."""
+"""Run directories: artifacts/runs/<YYYYMMDD-HHMMSS>_<name>/, never overwritten."""
 
 from __future__ import annotations
 

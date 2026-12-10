@@ -28,7 +28,6 @@ uv run python scripts/run_server.py & (cd dashboard && npm run dev)
 
 | Arquivo | Conteúdo |
 |---|---|
-| `CLAUDE.md` | regras para o Claude Code |
 | `docs/PLANO.md` | fases, tarefas, critérios de aceite, cronograma até 28/10/2026 |
 | `docs/ARQUITETURA.md` | módulos, modelo, perfil, regras, API/WebSocket, avaliação |
 | `docs/DECISOES.md` | decisões técnicas e pontos em aberto |

@@ -1,4 +1,4 @@
-"""Provenance of generated artifacts (CLAUDE.md, rule 7)."""
+"""Provenance of generated artifacts."""
 
 from __future__ import annotations
 
