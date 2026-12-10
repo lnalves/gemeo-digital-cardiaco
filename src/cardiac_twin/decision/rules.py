@@ -37,20 +37,22 @@ def decide_beat(
     vt_consecutive_v: int,
     prob: float = 0.0,
     alert_prob: Mapping[str, float | None] | None = None,
+    min_prob: float | None = None,
 ) -> Level:
     """Level of one classified beat.
 
     A run of `vt_consecutive_v` or more V beats is critical in every case. Otherwise N is normal, and
-    during calibration only critical alerts exist. Without the profile (configuration A) every other
-    class is an alert. With the profile (B) it is an alert only if the latest KL is above L, or if the
-    probability `prob` of its class reaches `alert_prob[cls]` (D-35, D-37; None or no entry turns this off).
+    during calibration only critical alerts exist. Without the profile every other class is an alert
+    (configuration A), or only when `prob` reaches `min_prob` (configuration C, D-38). With the profile
+    (B) it is an alert only if the latest KL is above L, or if `prob` reaches `alert_prob[cls]`
+    (D-35, D-37; None or no entry turns this off).
     """
     if cls == VENTRICULAR_CLASS and v_run >= vt_consecutive_v:
         return CRITICAL
     if cls == NORMAL_CLASS or calibrating:
         return NORMAL
     if not use_profile:
-        return ALERT
+        return ALERT if min_prob is None or prob >= min_prob else ATTENTION
     limit = (alert_prob or {}).get(cls)
     if limit is not None and prob >= limit:
         return ALERT

@@ -15,6 +15,7 @@ from cardiac_twin.evaluation.compare import (
     plot_latency,
     profile_diagnostics,
     wilcoxon_fp,
+    wilcoxon_two_sided,
 )
 from cardiac_twin.evaluation.replay import NO_LABEL, ReplayResult, replay_record
 from cardiac_twin.evaluation.system import aggregate, system_metrics
@@ -60,6 +61,33 @@ def test_wilcoxon_one_sided_when_b_is_lower():
     assert w["p_value"] == pytest.approx(1 / 2**8)
     assert w["significant"]
     assert w["median_diff_b_minus_a"] == pytest.approx(-40.5)
+
+
+def test_wilcoxon_two_sided_counts_both_directions():
+    b = [1, 2, 3, 40, 50, 60, 70, 80]
+    c = [10, 20, 30, 4, 5, 6, 7, 8]
+    w = wilcoxon_two_sided(b, c, 0.05)
+    assert w["hypothesis"] == "B ≠ C"
+    assert (w["records_b_below_c"], w["records_c_below_b"]) == (3, 5)
+    assert w["method"] == "exact"
+    w = wilcoxon_two_sided([1, 2, 3, 4, 5, 6, 7, 8], [10, 20, 30, 40, 50, 60, 70, 80], 0.05)
+    assert w["p_value"] == pytest.approx(2 / 2**8)
+
+
+def test_c_alarms_must_be_a_subset_of_a():
+    a = _replay([ALERT, NORMAL])
+    with pytest.raises(ValueError, match="in C that are not in A"):
+        check_b_subset_of_a(a, _replay([ALERT, ALERT]), "C")
+
+
+def test_per_record_row_with_c():
+    n = CLASSES.index("N")
+    a = system_metrics(_replay([NORMAL, ALERT, ALERT], true=[n, n, n]), CLASSES, 0)
+    b = system_metrics(_replay([NORMAL, ALERT, ATTENTION], true=[n, n, n]), CLASSES, 0)
+    c = system_metrics(_replay([NORMAL, ATTENTION, ATTENTION], true=[n, n, n]), CLASSES, 0)
+    row = per_record_row(a, b, c)
+    assert (row["fp_a"], row["fp_b"], row["fp_c"]) == (2, 1, 0)
+    assert "fp_c" not in per_record_row(a, b)
 
 
 def test_wilcoxon_drops_zero_differences():
@@ -131,6 +159,8 @@ def test_figures_are_written(tmp_path):
     b = _replay([ATTENTION, ALERT, NORMAL, CRITICAL])
     row = per_record_row(system_metrics(a, CLASSES, 0), system_metrics(b, CLASSES, 0))
     plot_fp_per_record([row], tmp_path / "fp.png")
+    row_c = per_record_row(*(system_metrics(r, CLASSES, 0) for r in (a, b, b)))
+    plot_fp_per_record([row_c], tmp_path / "fp_c.png")
     plot_kl_threshold(a, b, CLASSES.index("N"), 60, tmp_path / "kl.png")
     plot_latency(chunk_ms({"900": (a, b)}), CFG.evaluation.latency_budget_ms, tmp_path / "lat.png")
     assert all((tmp_path / f).stat().st_size > 0 for f in ("fp.png", "kl.png", "lat.png"))

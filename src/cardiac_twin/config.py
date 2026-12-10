@@ -103,6 +103,8 @@ class EvaluationConfig:
     macro_classes: tuple[str, ...]
     wilcoxon_alpha: float
     latency_budget_ms: float
+    baseline_min_prob: float | None
+    baseline_grid: tuple[float, ...]
 
 
 @dataclasses.dataclass(frozen=True)
@@ -135,6 +137,7 @@ class DecisionConfig:
     vt_consecutive_v: int
     episode_gap_s: float
     alert_prob: dict[str, float | None]
+    classifier_min_prob: float | None
 
 
 @dataclasses.dataclass(frozen=True)

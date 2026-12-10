@@ -126,3 +126,41 @@ def test_confident_v_waits_for_the_end_of_calibration():
         alert_prob={"V": 0.5},
     )
     assert got == NORMAL
+
+
+@pytest.mark.parametrize(
+    "cls, prob, min_prob, level",
+    [
+        ("S", 0.69, 0.7, ATTENTION),
+        ("S", 0.7, 0.7, ALERT),
+        ("F", 0.99, 0.7, ALERT),
+        ("V", 0.5, None, ALERT),
+        ("N", 0.99, 0.7, NORMAL),
+    ],
+)
+def test_configuration_c_alerts_only_confident_beats(cls, prob, min_prob, level):
+    got = decide_beat(
+        cls,
+        1,
+        2.0,
+        L,
+        use_profile=False,
+        calibrating=False,
+        vt_consecutive_v=VT,
+        prob=prob,
+        min_prob=min_prob,
+    )
+    assert got == level
+
+
+def test_configuration_c_keeps_the_critical_alert():
+    got = decide_beat(
+        "V", VT, None, None, use_profile=False, calibrating=True, vt_consecutive_v=VT, prob=0.1, min_prob=0.9
+    )
+    assert got == CRITICAL
+
+
+def test_min_prob_does_not_change_configuration_b():
+    common = dict(use_profile=True, calibrating=False, vt_consecutive_v=VT, prob=0.1)
+    for kl in (0.5, 2.0):
+        assert decide_beat("S", 0, kl, L, **common, min_prob=0.9) == decide_beat("S", 0, kl, L, **common)

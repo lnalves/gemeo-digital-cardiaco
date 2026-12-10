@@ -279,6 +279,7 @@ class StreamingPipeline:
                 vt_consecutive_v=self.cfg.decision.vt_consecutive_v,
                 prob=float(p[int(k)]),
                 alert_prob=self.cfg.decision.alert_prob,
+                min_prob=self.cfg.decision.classifier_min_prob,
             )
             stamp = self._stamp(ctx)
             common = dict(sample=beat.sample, t=beat.t, cls=cls, prob=p.tolist(), attention=a.tolist())

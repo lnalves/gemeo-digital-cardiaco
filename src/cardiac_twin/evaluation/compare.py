@@ -1,4 +1,4 @@
-"""Configuration A (classifier alone) × B (classifier + profile) on DS2 (ARQUITETURA §11.2)."""
+"""Configurations A (classifier alone), B (+ profile) and C (confidence threshold) on DS2 (§11.2, D-38)."""
 
 from __future__ import annotations
 
@@ -14,6 +14,7 @@ from scipy import stats
 from cardiac_twin.config import Config
 from cardiac_twin.evaluation.replay import ReplayResult, replay_record
 from cardiac_twin.evaluation.system import ALARM_LEVELS, aggregate, system_metrics
+from cardiac_twin.evaluation.tuning import with_min_prob
 from cardiac_twin.model.inference import BeatClassifier
 
 PAIRED_KEYS = (
@@ -27,6 +28,7 @@ PAIRED_KEYS = (
 )
 COLOR_A = "#2a78d6"
 COLOR_B = "#eb6834"
+COLOR_C = "#8a8986"
 INK = "#52514e"
 GRID = "#e4e3df"
 
@@ -35,26 +37,30 @@ GRID = "#e4e3df"
 class Comparison:
     rows: list[dict[str, Any]]
     summary: dict[str, Any]
-    replays: dict[str, tuple[ReplayResult, ReplayResult]]
+    replays: dict[str, tuple[ReplayResult, ...]]
 
 
-def check_b_subset_of_a(a: ReplayResult, b: ReplayResult) -> None:
-    """B only removes alarms of A (Quadro 5). Anything else is a bug."""
+def check_b_subset_of_a(a: ReplayResult, b: ReplayResult, name: str = "B") -> None:
+    """B and C only remove alarms of A (Quadro 5, D-38). Anything else is a bug."""
     if not np.array_equal(a.beat_sample, b.beat_sample) or not np.array_equal(a.beat_cls, b.beat_cls):
-        raise ValueError(f"{a.record_id}: A and B detected or classified different beats")
+        raise ValueError(f"{a.record_id}: A and {name} detected or classified different beats")
     extra = np.isin(b.beat_level, ALARM_LEVELS) & ~np.isin(a.beat_level, ALARM_LEVELS)
     if extra.any():
-        raise ValueError(f"{a.record_id}: {int(extra.sum())} alarms in B that are not in A")
+        raise ValueError(f"{a.record_id}: {int(extra.sum())} alarms in {name} that are not in A")
 
 
-def per_record_row(ma: dict[str, Any], mb: dict[str, Any]) -> dict[str, Any]:
+def per_record_row(
+    ma: dict[str, Any], mb: dict[str, Any], mc: dict[str, Any] | None = None
+) -> dict[str, Any]:
     row: dict[str, Any] = {"record_id": ma["record_id"]}
     row["hours"] = ma["hours"]
     row["n_beats_n"] = ma["n_beats_n"]
     row["total_s"], row["total_v"], row["total_sv"] = ma["total_s"], ma["total_v"], ma["total_sv"]
+    metrics = {"a": ma, "b": mb} if mc is None else {"a": ma, "b": mb, "c": mc}
     for key in PAIRED_KEYS:
-        row[f"{key}_a"], row[f"{key}_b"] = ma[key], mb[key]
-    for cfg_name in ("a", "b"):
+        for cfg_name, m in metrics.items():
+            row[f"{key}_{cfg_name}"] = m[key]
+    for cfg_name in metrics:
         row[f"fp_per_hour_{cfg_name}"] = row[f"fp_{cfg_name}"] / row["hours"] if row["hours"] else np.nan
     return row
 
@@ -91,6 +97,39 @@ def wilcoxon_fp(fp_a: Sequence[int], fp_b: Sequence[int], alpha: float) -> dict[
     }
 
 
+def wilcoxon_two_sided(x_b: Sequence[float], x_c: Sequence[float], alpha: float) -> dict[str, Any]:
+    """Paired two-sided Wilcoxon signed-rank test, H1: B ≠ C (D-38).
+
+    B and C are not nested, so neither direction holds by construction. Zero differences are dropped;
+    with zeros or ties the normal approximation is used.
+    """
+    b = np.asarray(x_b, dtype=float)
+    c = np.asarray(x_c, dtype=float)
+    diff = b - c
+    out: dict[str, Any] = {
+        "hypothesis": "B ≠ C",
+        "n_pairs": int(len(diff)),
+        "n_nonzero": int(np.count_nonzero(diff)),
+        "n_tied": int(len(diff) - len(np.unique(np.abs(diff)))),
+        "median_diff_b_minus_c": float(np.median(diff)),
+        "records_b_below_c": int((diff < 0).sum()),
+        "records_c_below_b": int((diff > 0).sum()),
+        "alpha": alpha,
+        "scipy": scipy.__version__,
+    }
+    if out["n_nonzero"] == 0:
+        return {**out, "w": None, "p_value": None, "significant": False}
+    method = "exact" if out["n_nonzero"] == len(diff) and out["n_tied"] == 0 else "approx"
+    res = stats.wilcoxon(b, c, zero_method="wilcox", alternative="two-sided", method=method)
+    return {
+        **out,
+        "method": method,
+        "w": float(res.statistic),
+        "p_value": float(res.pvalue),
+        "significant": bool(res.pvalue < alpha),
+    }
+
+
 def profile_diagnostics(b: ReplayResult, classes: Sequence[str], skip_seconds: float) -> dict[str, Any]:
     """Arrhythmia already in the calibration and share of monitoring windows with KL > L."""
     cal = b.ann_t <= skip_seconds
@@ -114,21 +153,36 @@ def example_records(rows: Sequence[dict[str, Any]]) -> list[str]:
 def compare_system(
     cfg: Config, classifier: BeatClassifier, records: Sequence[str], raw_dir: Path
 ) -> Comparison:
-    """Replay each record with A and with B; feedback off (rule 5), calibration excluded (rule 6)."""
+    """Replay each record with A, B and, if `evaluation.baseline_min_prob` is set, C.
+
+    Feedback off (rule 5), calibration excluded (rule 6). A and C use the same pipeline without the
+    profile; C only needs the class probability to reach the threshold (D-38).
+    """
     skip = cfg.profile.calibration_seconds
     classes = cfg.data.classes
     source = cfg.engine.rpeak_source
+    min_prob = cfg.evaluation.baseline_min_prob
+    cfg_a = with_min_prob(cfg, None)
     replays = {}
-    metrics_a, metrics_b, rows = [], [], []
+    metrics_a, metrics_b, metrics_c, rows = [], [], [], []
     for rid in records:
-        a = replay_record(cfg, classifier, rid, raw_dir, use_profile=False, rpeak_source=source)
-        b = replay_record(cfg, classifier, rid, raw_dir, use_profile=True, rpeak_source=source)
+        a = replay_record(cfg_a, classifier, rid, raw_dir, use_profile=False, rpeak_source=source)
+        b = replay_record(cfg_a, classifier, rid, raw_dir, use_profile=True, rpeak_source=source)
         check_b_subset_of_a(a, b)
-        replays[rid] = (a, b)
         ma, mb = system_metrics(a, classes, skip), system_metrics(b, classes, skip)
         metrics_a.append(ma)
         metrics_b.append(mb)
-        rows.append({**per_record_row(ma, mb), **profile_diagnostics(b, classes, skip)})
+        mc = None
+        if min_prob is None:
+            replays[rid] = (a, b)
+        else:
+            cfg_c = with_min_prob(cfg, min_prob)
+            c = replay_record(cfg_c, classifier, rid, raw_dir, use_profile=False, rpeak_source=source)
+            check_b_subset_of_a(a, c, "C")
+            replays[rid] = (a, b, c)
+            mc = system_metrics(c, classes, skip)
+            metrics_c.append(mc)
+        rows.append({**per_record_row(ma, mb, mc), **profile_diagnostics(b, classes, skip)})
 
     agg_a, agg_b = aggregate(metrics_a), aggregate(metrics_b)
     summary = {
@@ -160,10 +214,26 @@ def compare_system(
         "records_fp_b_below_a": sum(r["fp_b"] < r["fp_a"] for r in rows),
         "records_fp_equal": sum(r["fp_b"] == r["fp_a"] for r in rows),
     }
+    if metrics_c:
+        agg_c = aggregate(metrics_c)
+        alpha = cfg.evaluation.wilcoxon_alpha
+        summary["c"] = agg_c
+        summary["min_prob_c"] = min_prob
+        summary["fp_reduction_c"] = 1 - agg_c["fp"] / agg_a["fp"] if agg_a["fp"] else float("nan")
+        summary["sensitivity_drop_pp_c"] = {
+            name: 100 * (agg_a[f"sensitivity_{name}"] - agg_c[f"sensitivity_{name}"])
+            for name in ("s", "v", "sv")
+        }
+        summary["wilcoxon_fp_b_vs_c"] = wilcoxon_two_sided(
+            [r["fp_b"] for r in rows], [r["fp_c"] for r in rows], alpha
+        )
+        summary["wilcoxon_alarmed_sv_b_vs_c"] = wilcoxon_two_sided(
+            [r["alarmed_sv_b"] for r in rows], [r["alarmed_sv_c"] for r in rows], alpha
+        )
     return Comparison(rows=rows, summary=summary, replays=replays)
 
 
-def chunk_ms(replays: dict[str, tuple[ReplayResult, ReplayResult]]) -> dict[str, np.ndarray]:
+def chunk_ms(replays: dict[str, tuple[ReplayResult, ...]]) -> dict[str, np.ndarray]:
     """Processing time of every chunk, in ms, for A and for B."""
     return {
         name: 1000 * np.concatenate([pair[i].push_seconds for pair in replays.values()])
@@ -191,26 +261,18 @@ def _style(ax) -> None:
 
 
 def plot_fp_per_record(rows: Sequence[dict[str, Any]], path: Path) -> None:
-    """FP per record for A and B, records sorted by FP of A."""
+    """FP per record for A, B and, if present, C; records sorted by FP of A."""
     plt = _pyplot()
     rows = sorted(rows, key=lambda r: (-r["fp_a"], r["record_id"]))
+    series = [("a", COLOR_A, "A: classificador isolado"), ("b", COLOR_B, "B: classificador + perfil")]
+    if "fp_c" in rows[0]:
+        series.append(("c", COLOR_C, "C: classificador com limiar de confiança"))
     x = np.arange(len(rows))
-    width = 0.4
+    width = 0.8 / len(series)
     fig, ax = plt.subplots(figsize=(7.5, 3.4), dpi=150)
-    ax.bar(
-        x - width / 2,
-        [r["fp_a"] for r in rows],
-        width - 0.04,
-        color=COLOR_A,
-        label="A: classificador isolado",
-    )
-    ax.bar(
-        x + width / 2,
-        [r["fp_b"] for r in rows],
-        width - 0.04,
-        color=COLOR_B,
-        label="B: classificador + perfil",
-    )
+    for i, (name, color, label) in enumerate(series):
+        offset = (i - (len(series) - 1) / 2) * width
+        ax.bar(x + offset, [r[f"fp_{name}"] for r in rows], width - 0.04, color=color, label=label)
     ax.set_yscale("symlog", linthresh=10)
     ax.set_xticks(x, [r["record_id"] for r in rows], rotation=90)
     ax.set_xlabel("Registro (DS2)", color=INK, fontsize=9)

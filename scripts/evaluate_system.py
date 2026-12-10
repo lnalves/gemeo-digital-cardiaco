@@ -1,4 +1,4 @@
-"""Compare the classifier alone (A) with classifier + profile (B) on the 22 DS2 records (Seção 4.6)."""
+"""Compare the classifier alone (A), with the profile (B) and with a confidence threshold (C) on DS2 (4.6)."""
 
 import argparse
 import csv
@@ -50,14 +50,16 @@ def main() -> None:
     n_index = cfg.data.classes.index("N")
     plot_fp_per_record(result.rows, out / "fp_per_record.png")
     for rid in examples:
-        a, b = result.replays[rid]
+        a, b = result.replays[rid][:2]
         plot_kl_threshold(a, b, n_index, skip, out / f"kl_threshold_{rid}.png")
     plot_latency(chunk_ms(result.replays), cfg.evaluation.latency_budget_ms, out / "latency_boxplot.png")
 
     s = result.summary
     w = s["wilcoxon_fp"]
     print(f"run: {out}")
-    for name in ("a", "b"):
+    for name in ("a", "b", "c"):
+        if name not in s:
+            continue
         m = s[name]
         print(
             f"{name.upper()}: FP={m['fp']:5d}  FP/h={m['fp_per_hour']:6.1f}  "
@@ -68,6 +70,15 @@ def main() -> None:
     below = s["records_fp_b_below_a"]
     print(f"redução de FP: {s['fp_reduction']:.1%}  registros com FP(B) < FP(A): {below}/{len(records)}")
     print(f"Wilcoxon: W={w['w']}  p={w['p_value']}  mediana(B − A)={w['median_diff_b_minus_a']}")
+    if "c" in s:
+        print(f"C: p da classe ≥ {s['min_prob_c']}  redução de FP: {s['fp_reduction_c']:.1%}")
+        for key, label in (("wilcoxon_fp_b_vs_c", "FP"), ("wilcoxon_alarmed_sv_b_vs_c", "S+V com alerta")):
+            w = s[key]
+            print(
+                f"Wilcoxon B × C ({label}, bilateral): W={w['w']}  p={w['p_value']}  "
+                f"mediana(B − C)={w['median_diff_b_minus_c']}  B<C em {w['records_b_below_c']}, "
+                f"C<B em {w['records_c_below_b']}"
+            )
     lat = s["chunk_ms"]["b"]
     print(f"tempo por bloco (B): p50={lat['p50']:.1f} ms  p95={lat['p95']:.1f} ms  máx={lat['max']:.1f} ms")
 

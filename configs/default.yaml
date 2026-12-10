@@ -85,6 +85,8 @@ evaluation:
   macro_classes: ["N", "S", "V", "F"]   # macro sem Q (D-11); também é o critério do early stopping (D-15)
   wilcoxon_alpha: 0.05       # FP(B) < FP(A), pareado por registro, unilateral (A-03)
   latency_budget_ms: 500     # RNF01: bloco → eventos (D-01)
+  baseline_min_prob: 0.9     # configuração C, ajustada no DS1: run 20261125-155317_tune_baseline (D-38)
+  baseline_grid: [0.5, 0.6, 0.7, 0.8, 0.9, 0.95, 0.99]   # grade de C, ajustada no mesmo split do perfil (D-38)
 
 profile:
   calibration_seconds: 300
@@ -108,6 +110,7 @@ profile:
 decision:
   vt_consecutive_v: 3
   alert_prob: {V: 0.8, S: null}   # em B, classe com p ≥ valor é alerta sem a KL; null desliga. S: D-37 revertida
+  classifier_min_prob: null  # sem o perfil, alerta só com p da classe ≥ valor; null = configuração A (D-38)
   episode_gap_s: 10
 
 engine:

@@ -26,6 +26,10 @@ def with_profile(cfg: Config, k: float, window_seconds: int, alert_prob: dict[st
     )
 
 
+def with_min_prob(cfg: Config, min_prob: float | None) -> Config:
+    return dataclasses.replace(cfg, decision=dataclasses.replace(cfg.decision, classifier_min_prob=min_prob))
+
+
 class CachedClassifier:
     """Same outputs as the wrapped classifier, computed once per input.
 
@@ -105,4 +109,48 @@ def tune_profile(
         )
     feasible = [row for row in table if row["feasible"]]
     best = min(feasible, key=lambda row: (row["fp_b"], -row["sensitivity_sv_b"])) if feasible else None
+    return {"choice": best, "classifier_alone": a}, table
+
+
+def tune_baseline(
+    cfg: Config, classifier: BeatClassifier, records: Sequence[str], raw_dir: Path
+) -> tuple[dict[str, Any], list[dict[str, Any]]]:
+    """Choose the probability threshold of configuration C with the criterion of B (D-26, D-38)."""
+    skip = cfg.profile.calibration_seconds
+    classes = cfg.data.classes
+    source = cfg.engine.rpeak_source
+    classifier = CachedClassifier(classifier)
+
+    def run(c: Config) -> dict[str, Any]:
+        rows = [
+            system_metrics(
+                replay_record(c, classifier, r, raw_dir, use_profile=False, rpeak_source=source),
+                classes,
+                skip,
+            )
+            for r in records
+        ]
+        return aggregate(rows)
+
+    a = run(with_min_prob(cfg, None))
+    table = []
+    for t in cfg.evaluation.baseline_grid:
+        c = run(with_min_prob(cfg, t))
+        drop = 100 * (a["sensitivity_sv"] - c["sensitivity_sv"])
+        table.append(
+            {
+                "min_prob": t,
+                "fp_a": a["fp"],
+                "fp_c": c["fp"],
+                "fp_reduction": 1 - c["fp"] / a["fp"] if a["fp"] else float("nan"),
+                "sensitivity_s_c": c["sensitivity_s"],
+                "sensitivity_v_c": c["sensitivity_v"],
+                "sensitivity_sv_a": a["sensitivity_sv"],
+                "sensitivity_sv_c": c["sensitivity_sv"],
+                "sensitivity_drop_pp": drop,
+                "feasible": drop <= cfg.profile.max_sensitivity_drop_pp,
+            }
+        )
+    feasible = [row for row in table if row["feasible"]]
+    best = min(feasible, key=lambda row: (row["fp_c"], -row["sensitivity_sv_c"])) if feasible else None
     return {"choice": best, "classifier_alone": a}, table
