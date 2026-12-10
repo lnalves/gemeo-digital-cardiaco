@@ -222,9 +222,9 @@ def _merge(base: dict[str, Any], override: dict[str, Any]) -> dict[str, Any]:
 
 def load_config(path: str | Path | None = None) -> Config:
     """Load the default config, then merge the optional override file over it."""
-    raw = yaml.safe_load(DEFAULT_CONFIG_PATH.read_text())
+    raw = yaml.safe_load(DEFAULT_CONFIG_PATH.read_text(encoding="utf-8"))
     if path is not None and Path(path).resolve() != DEFAULT_CONFIG_PATH:
-        raw = _merge(raw, yaml.safe_load(Path(path).read_text()) or {})
+        raw = _merge(raw, yaml.safe_load(Path(path).read_text(encoding="utf-8")) or {})
     return _build(Config, raw)
 
 
