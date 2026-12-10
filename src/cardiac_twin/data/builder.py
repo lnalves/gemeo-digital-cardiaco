@@ -26,7 +26,7 @@ from cardiac_twin.signal.segmentation import (
 def process_record(rec: Record, cfg: Config) -> tuple[dict[str, np.ndarray], dict[str, Any]]:
     """Return the beats of one record and its statistics.
 
-    R positions come from the annotations (D-03), refined on the filtered signal (D-16). Beats
+    R positions come from the annotations, refined on the filtered signal. Beats
     whose window leaves the signal or that lack RR pre/post (first and last beat) are dropped.
     """
     d, s = cfg.data, cfg.segment

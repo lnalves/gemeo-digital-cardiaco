@@ -1,4 +1,4 @@
-"""Fixed bins from the calibration data and smoothed histograms (D-05)."""
+"""Fixed bins from the calibration data and smoothed histograms."""
 
 from __future__ import annotations
 

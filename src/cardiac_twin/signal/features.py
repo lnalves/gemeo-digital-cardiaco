@@ -50,7 +50,7 @@ def rr_features(r_samples: np.ndarray, fs: float, local_beats: int, long_beats: 
     `rr_local` and the long mean are causal means of the last `local_beats` / `long_beats`
     intervals up to and including `rr_pre` (fewer at the start of the record). The long mean is
     the patient's usual rhythm: a run of fast beats is short against it, not against its
-    neighbours (D-19). Undefined values (first/last beat) are NaN.
+    neighbours. Undefined values (first/last beat) are NaN.
     """
     r = np.asarray(r_samples, dtype=np.float64)
     n = len(r)
@@ -82,7 +82,7 @@ def _causal_mean(d: np.ndarray, window: int) -> np.ndarray:
 def qrs_width_ms(
     x: np.ndarray, r_samples: np.ndarray, fs: float, search_ms: float, slope_frac: float
 ) -> np.ndarray:
-    """Estimate the QRS width of each beat from the slope of the filtered signal (D-04).
+    """Estimate the QRS width of each beat from the slope of the filtered signal.
 
     In [R - search, R + search], the threshold is `slope_frac` × the largest |first difference|;
     onset/offset are the first/last samples whose slope reaches it. NaN if the window leaves the signal.

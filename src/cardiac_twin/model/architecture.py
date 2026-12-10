@@ -1,4 +1,4 @@
-"""CNN 1D per beat + BiLSTM over K beats + additive attention (ARQUITETURA §4, D-08)."""
+"""CNN 1D per beat + BiLSTM over K beats + additive attention (ARQUITETURA §4)."""
 
 from __future__ import annotations
 
@@ -65,10 +65,10 @@ def _beat_encoder(cfg: Config) -> keras.Sequential:
 
 
 def _attention_inputs(m: ModelConfig, beat: KerasTensor, seq: KerasTensor):
-    """`encoder`: scores from each beat alone, values from the BiLSTM (D-31). `lstm`: both from the BiLSTM.
+    """`encoder`: scores from each beat alone, values from the BiLSTM. `lstm`: both from the BiLSTM.
 
     A BiLSTM output already mixes all K beats, so with `lstm` the weights need not point at the beat
-    that drove the class: the trained model put ~97 % on i+1 (D-29).
+    that drove the class: the trained model put ~97 % on i+1.
     """
     if m.attention_input == "encoder":
         return [beat, seq]

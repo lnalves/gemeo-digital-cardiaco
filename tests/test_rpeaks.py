@@ -69,7 +69,7 @@ def test_refine_r_moves_to_local_extremum():
     assert refine_r(x, np.array([45, 55, 2]), half=10).tolist() == [40, 60, 0]
 
 
-# Clean DS1 records. The PLANO example (100, 103, 113) is DS2 and must not guide the detector (RNF02).
+# Clean DS1 records. Records 100, 103 and 113 are in DS2 and must not guide the detector (RNF02).
 @pytest.mark.data
 @pytest.mark.slow
 @pytest.mark.parametrize("record", ["112", "115", "122"])

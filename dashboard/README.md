@@ -1,8 +1,7 @@
 # dashboard/
 
-Front-end próprio: React 19 + Vite 8 + TypeScript + uPlot. Contrato com o servidor em `docs/ARQUITETURA.md` §9–10;
-decisões em `docs/DECISOES.md` (D-29). Textos da interface em português; o aviso "ferramenta de apoio à decisão"
-fica sempre visível no topo (RNF07).
+Front-end próprio: React 19 + Vite 8 + TypeScript + uPlot. Contrato com o servidor em `ARQUITETURA.md` §9–10.
+Textos da interface em português; o aviso "ferramenta de apoio à decisão" fica sempre visível no topo (RNF07).
 
 ## Rodar
 
@@ -30,7 +29,7 @@ crítico também vêm do YAML.
 npm test                  # vitest: funções puras de src/lib
 npm run build             # tsc + build de produção
 npm run lint              # oxlint
-node scripts/screenshots.mjs   # capturas das telas em docs/figuras/f6_*.png (servidor e Vite rodando)
+node scripts/screenshots.mjs   # capturas das telas em artifacts/figuras/f6_*.png (servidor e Vite rodando)
 node scripts/soak.mjs --no-profile   # aceite: registro inteiro a 5× no navegador, relatório em JSON
 ```
 

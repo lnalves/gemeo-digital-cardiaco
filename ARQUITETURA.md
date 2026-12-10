@@ -83,14 +83,14 @@ tests/
 - **DS2 (teste):** 100 103 105 111 113 117 121 123 200 202 210 212 213 214 219 221 222 228 231 232 233 234
 - **DS1-val:** subconjunto de registros de DS1 (`data.val_records` = 101, 124, 205, 207), sorteado por
   `scripts/select_val_records.py` entre as combinações com S, V e F suficientes sem tirar a maior parte de nenhuma
-  classe do treino (D-15); usado para early stopping e para ajustar `k` e janela do perfil.
+  classe do treino; usado para early stopping e para ajustar `k` e janela do perfil.
 - **Mapa AAMI (EC57):** N = {N, L, R, e, j}; S = {A, a, J, S}; V = {V, E}; F = {F}; Q = {/, f, Q}.
 - **Filtro:** Butterworth passa-faixa `signal.bandpass_hz` (0,5–40 Hz), ordem `signal.filter_order`, forma SOS,
   aplicado causalmente com estado. Teste obrigatório: filtrar em blocos de 360 amostras ≡ filtrar o sinal inteiro.
 - **Picos R:** treino usa as posições anotadas. Execução usa `StreamingRPeakDetector` (configurável:
   `engine.rpeak_source: detector | annotation`). Na avaliação, batimentos detectados são casados com anotações
   em ±150 ms (EC57); não casados contam como detecções espúrias, anotações sem par como perdidas.
-  Nos dois caminhos o R é **refinado** para o máximo de |x| filtrado em ±`segment.r_refine_ms` (D-16): sem isso,
+  Nos dois caminhos o R é **refinado** para o máximo de |x| filtrado em ±`segment.r_refine_ms`: sem isso,
   o atraso de fase do filtro causal deslocaria as janelas do treino (anotação) em relação às da execução (detector).
   Parâmetros do detector em `rpeaks.*`.
 - **Batimento:** janela `[R - pre, R + post]` (`segment.pre_samples`=90, `post_samples`=166 → 256 amostras),
@@ -98,7 +98,7 @@ tests/
 - **Features por batimento:**
   - RR pré, RR pós, RR local médio (últimos `features.local_rr_beats`), razões pré/local e pós/local, e RR pré,
     pós e local divididos pela média causal dos últimos `features.long_rr_beats` = 300 intervalos (ritmo habitual
-    do paciente, D-19) → 8 colunas; o modelo usa as de `model.rr_features`.
+    do paciente) → 8 colunas; o modelo usa as de `model.rr_features`.
   - Largura do QRS: onset/offset onde |derivada| do sinal filtrado cai abaixo de `features.qrs_slope_frac` × máx,
     busca em ±`features.qrs_search_ms`. Validar faixa plausível (60–200 ms) em amostra de registros.
   - Amplitude R: valor do sinal filtrado no pico menos a mediana da linha de base local.
@@ -139,10 +139,10 @@ saídas: probs (5), attention (K)
   batimentos por janela.
 - **Limiar:** subjanelas da calibração com o mesmo tamanho e passo da monitorização (`profile.window_seconds`,
   `profile.step_seconds`) → valores de D → `L = μ + k·σ` (Eq. 11), `k = profile.k` ajustado em DS1-val. O D de cada
-  subjanela é medido contra o Q da calibração **sem** aquela subjanela (leave-one-out, D-23); o Q da monitorização usa
+  subjanela é medido contra o Q da calibração **sem** aquela subjanela (leave-one-out); o Q da monitorização usa
   os 5 min inteiros.
 - **Monitor (`profile/monitor.py`):** `ProfileMonitor.add_beat(t, features)` e `advance(t_conhecido)`; constrói o perfil
-  ao passar de 300 s e pontua uma janela a cada `step_seconds`, a primeira terminando no fim da calibração (D-24).
+  ao passar de 300 s e pontua uma janela a cada `step_seconds`, a primeira terminando no fim da calibração.
 - **Atualização (Eq. 10):** `Q_f ← (1-α)·Q_f + α·P_f` só para alertas descartados; `α = profile.alpha`.
   Desligável por `engine.feedback_enabled`. Versão do perfil incrementa a cada atualização (persistida).
 
@@ -158,7 +158,7 @@ Implementa o Quadro 5. Para tornar o falso positivo mensurável **por batimento*
 | Atualização de janela (a cada 10 s) | sem batimentos ≠ N na janela e KL > L | **atenção** |
 | Atualização de janela | todos N e KL ≤ L | normal (só atualiza painel) |
 
-- "KL atual" = última janela (`profile.window_seconds` = 30 s, D-26) que termina até o instante do batimento (D-25).
+- "KL atual" = última janela (`profile.window_seconds` = 30 s) que termina até o instante do batimento.
   Cada batimento é decidido **uma única vez**, evitando dupla contagem por janelas sobrepostas.
 - Durante a calibração: só alerta crítico (perfil inexistente).
 - **Configuração A (classificador isolado):** todo batimento ≠ N gera alerta (+ regra crítica). Mesmo pipeline,
@@ -180,10 +180,10 @@ class StreamingPipeline:
 
 Ciclo de `push`: filtro causal → detector de R → fila de batimentos pendentes → quando chega o batimento i+1,
 classifica i (lote) → features → decisão por batimento → a cada `step_seconds` recalcula KL → eventos.
-O batimento i+1 entra no modelo com o RR pós, que exige o batimento i+2: atraso algorítmico ≈ 2 RR (D-25).
+O batimento i+1 entra no modelo com o RR pós, que exige o batimento i+2: atraso algorítmico ≈ 2 RR.
 Cada evento carrega `recv_ts` do bloco que o originou e `emit_ts` → base da medição de latência.
 
-**Latência (ver D-01 em DECISOES.md):** reportar separadamente
+**Latência:** reportar separadamente
 (a) *latência de processamento* = `emit_ts − recv_ts` do bloco que completou o evento (alvo RNF01 < 500 ms) e
 (b) *atraso algorítmico* = tempo de sinal entre o pico R do batimento e o fim do bloco que permitiu classificá-lo
 (≈ 1 RR + até 1 bloco).
@@ -196,7 +196,7 @@ Cada evento carrega `recv_ts` do bloco que o originou e `emit_ts` → base da me
 - `beats(session_id, sample, cls, prob, attention_json, true_label NULL)` — `true_label` só em avaliação
 - `events(id, session_id, kind[beat|window], sample, level, cls, kl, L, recv_ts, emit_ts)` — só níveis ≠ normal
 - `alerts(id, session_id, event_id, episode_id, status[pending|confirmed|discarded], decided_at, payload_json)` —
-  `payload_json` guarda a mensagem `alert` inteira (trecho do sinal, atenção), para o Detalhe abrir pelo Histórico (D-28)
+  `payload_json` guarda a mensagem `alert` inteira (trecho do sinal, atenção), para o Detalhe abrir pelo Histórico
 
 ## 9. API e WebSocket (`server/`)
 

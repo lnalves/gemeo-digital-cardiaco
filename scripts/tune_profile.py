@@ -1,4 +1,4 @@
-"""Tune k, the KL window and the V probability on DS1-val with the streaming pipeline (D-09, D-35)."""
+"""Tune k, the KL window and the V probability on DS1-val with the streaming pipeline."""
 
 import argparse
 import csv

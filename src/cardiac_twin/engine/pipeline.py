@@ -55,8 +55,8 @@ class StreamingPipeline:
     """Push raw signal chunks; get beat classifications, KL scores and decisions as events.
 
     Beat i is classified when beats i-3 … i+1 are complete; a beat is complete when its window
-    and the next R peak are known (RR after), so the algorithmic delay is about two RR intervals
-    (D-25). Beats go to the profile after classification. The result does not depend on the chunk size.
+    and the next R peak are known (RR after), so the algorithmic delay is about two RR intervals.
+    Beats go to the profile after classification. The result does not depend on the chunk size.
     """
 
     def __init__(
@@ -237,7 +237,7 @@ class StreamingPipeline:
             self._stream.append(beat)
 
     def _feed_monitor(self, beat: _Beat, cls: str, ctx: tuple[float, int]) -> list[Event]:
-        """The profile sees each beat with its class, so it can keep only the reference classes (D-30)."""
+        """The profile sees each beat with its class, so it can keep only the reference classes."""
         features = {"rr_pre": beat.rr[0], "qrs_width_ms": beat.qrs_width_ms, "r_amplitude": beat.r_amplitude}
         self._monitor.add_beat(beat.t, features, cls)
         update = self._monitor.advance(beat.t)
@@ -329,7 +329,7 @@ class StreamingPipeline:
         )
 
     def _score_at(self, t: float) -> WindowScore | None:
-        """Latest window that ends at or before t ("current KL" of the beat, D-25)."""
+        """Latest window that ends at or before t ("current KL" of the beat)."""
         ends = [s.t_end for s in self._scores]
         i = bisect.bisect_right(ends, t)
         return self._scores[i - 1] if i else None

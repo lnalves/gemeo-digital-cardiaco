@@ -41,7 +41,7 @@ class BeatClassifier:
         )
 
     def relevance(self, beats: np.ndarray, rr: np.ndarray, cls: np.ndarray) -> np.ndarray:
-        """Share of each context beat in the probability of class `cls` (m, K); each row sums to 1 (D-33).
+        """Share of each context beat in the probability of class `cls` (m, K); each row sums to 1.
 
         Unlike the attention weights, it measures how much each beat's own input moves the output.
         """

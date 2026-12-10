@@ -1,4 +1,4 @@
-// Dashboard parameters (D-29). Values in capitals with underscores come from configs/default.yaml (vite.config.ts).
+// Dashboard parameters. Values in capitals with underscores come from configs/default.yaml (vite.config.ts).
 
 declare const __DEFAULT_SPEED__: number
 declare const __CALIBRATION_SECONDS__: number

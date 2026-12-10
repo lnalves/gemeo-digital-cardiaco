@@ -9,7 +9,7 @@ def refine_r(x: np.ndarray, r_samples: np.ndarray, half: int) -> np.ndarray:
     """Move each R to the largest |x| within ±`half` samples of the filtered signal.
 
     Applied to the annotations (training) and to the detector output (streaming) alike, so both
-    cut beat windows around the same point despite the phase delay of the causal filter (D-16).
+    cut beat windows around the same point despite the phase delay of the causal filter.
     """
     x = np.asarray(x)
     out = np.asarray(r_samples, dtype=np.int64).copy()
@@ -49,7 +49,7 @@ def normalize(beats: np.ndarray, method: str) -> np.ndarray:
 
 
 def template_difference(beats: np.ndarray, window: int) -> np.ndarray:
-    """Each beat minus the median of the `window` previous beats of the same record (D-20).
+    """Each beat minus the median of the `window` previous beats of the same record.
 
     The median is the patient's usual beat, robust to isolated ectopic beats. Causal: beat i uses
     beats [i - window, i). The first beat has no template and gets zeros.

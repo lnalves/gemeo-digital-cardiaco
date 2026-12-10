@@ -1,4 +1,4 @@
-// Contract of docs/ARQUITETURA.md §9 (REST and /ws/monitor).
+// Contract of ARQUITETURA.md §9 (REST and /ws/monitor).
 
 export type ClassName = 'N' | 'S' | 'V' | 'F' | 'Q'
 export type Level = 'normal' | 'attention' | 'alert' | 'critical'

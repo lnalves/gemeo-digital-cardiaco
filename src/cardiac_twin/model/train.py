@@ -73,7 +73,7 @@ class MacroF1EarlyStopping(keras.callbacks.Callback):
 
 
 def environment() -> dict[str, Any]:
-    """TensorFlow build and GPU, for the run record (D-10)."""
+    """TensorFlow build and GPU, for the run record."""
     build = tf.sysconfig.get_build_info()
     gpus = []
     for gpu in tf.config.list_physical_devices("GPU"):

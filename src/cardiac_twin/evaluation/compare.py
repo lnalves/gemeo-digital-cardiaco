@@ -1,4 +1,4 @@
-"""Configurations A (classifier alone), B (+ profile) and C (confidence threshold) on DS2 (§11.2, D-38)."""
+"""Configurations A (classifier alone), B (+ profile) and C (confidence threshold) on DS2 (§11.2)."""
 
 from __future__ import annotations
 
@@ -41,7 +41,7 @@ class Comparison:
 
 
 def check_b_subset_of_a(a: ReplayResult, b: ReplayResult, name: str = "B") -> None:
-    """B and C only remove alarms of A (Quadro 5, D-38). Anything else is a bug."""
+    """B and C only remove alarms of A (Quadro 5). Anything else is a bug."""
     if not np.array_equal(a.beat_sample, b.beat_sample) or not np.array_equal(a.beat_cls, b.beat_cls):
         raise ValueError(f"{a.record_id}: A and {name} detected or classified different beats")
     extra = np.isin(b.beat_level, ALARM_LEVELS) & ~np.isin(a.beat_level, ALARM_LEVELS)
@@ -66,7 +66,7 @@ def per_record_row(
 
 
 def wilcoxon_fp(fp_a: Sequence[int], fp_b: Sequence[int], alpha: float) -> dict[str, Any]:
-    """Paired one-sided Wilcoxon signed-rank test, H1: FP(B) < FP(A) (A-03).
+    """Paired one-sided Wilcoxon signed-rank test, H1: FP(B) < FP(A).
 
     Zero differences are dropped (zero_method="wilcox"). W is the sum of the ranks of the positive
     differences B − A. The exact distribution is valid only without zeros and ties; otherwise the
@@ -98,7 +98,7 @@ def wilcoxon_fp(fp_a: Sequence[int], fp_b: Sequence[int], alpha: float) -> dict[
 
 
 def wilcoxon_two_sided(x_b: Sequence[float], x_c: Sequence[float], alpha: float) -> dict[str, Any]:
-    """Paired two-sided Wilcoxon signed-rank test, H1: B ≠ C (D-38).
+    """Paired two-sided Wilcoxon signed-rank test, H1: B ≠ C.
 
     B and C are not nested, so neither direction holds by construction. Zero differences are dropped;
     with zeros or ties the normal approximation is used.
@@ -156,7 +156,7 @@ def compare_system(
     """Replay each record with A, B and, if `evaluation.baseline_min_prob` is set, C.
 
     Feedback off (rule 5), calibration excluded (rule 6). A and C use the same pipeline without the
-    profile; C only needs the class probability to reach the threshold (D-38).
+    profile; C only needs the class probability to reach the threshold.
     """
     skip = cfg.profile.calibration_seconds
     classes = cfg.data.classes

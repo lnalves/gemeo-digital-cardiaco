@@ -13,7 +13,7 @@ from cardiac_twin.data.mitbih import all_records, missing_records
 def gpu_train_step() -> str | None:
     """Run one Conv1D + LSTM gradient step on the GPU and return the error, if any.
 
-    A listed GPU is not enough: a cuDNN without kernels for the card only fails here (D-14).
+    A listed GPU is not enough: a cuDNN without kernels for the card only fails here.
     """
     try:
         with tf.device("/GPU:0"):
@@ -55,7 +55,7 @@ def main() -> None:
         if not gpus:
             sys.exit("no GPU visible to TensorFlow")
         if error := gpu_train_step():
-            sys.exit(f"GPU visible but training step failed: {error} (cuDNN version? see D-14)")
+            sys.exit(f"GPU visible but training step failed: {error} (cuDNN version?)")
         print("gpu step    ok (Conv1D + LSTM)")
 
 

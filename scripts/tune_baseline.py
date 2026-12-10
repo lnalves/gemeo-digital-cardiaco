@@ -1,4 +1,4 @@
-"""Tune the probability threshold of configuration C (classifier alone, confident beats) on DS1 (D-38)."""
+"""Tune the probability threshold of configuration C (classifier alone, confident beats) on DS1."""
 
 import argparse
 import csv

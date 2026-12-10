@@ -1,4 +1,4 @@
-"""Causal Butterworth band-pass, identical in training and streaming (D-02)."""
+"""Causal Butterworth band-pass, identical in training and streaming."""
 
 from __future__ import annotations
 

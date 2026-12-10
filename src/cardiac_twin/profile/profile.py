@@ -20,7 +20,7 @@ def in_window(times: np.ndarray, end: float, length: float) -> np.ndarray:
 
 
 def window_ends(cfg: ProfileConfig) -> list[float]:
-    """Ends of the calibration subwindows: same length and step as the monitoring windows (D-07)."""
+    """Ends of the calibration subwindows: same length and step as the monitoring windows."""
     first = cfg.window_seconds
     return [float(e) for e in range(first, cfg.calibration_seconds + 1, cfg.step_seconds)]
 
@@ -46,12 +46,12 @@ class PatientProfile:
         """Build Q_f, the bins, μ and σ from the calibration beats marked in `reference` (all if None).
 
         With only the beats classified as `cfg.reference_classes`, ectopy that the patient already has
-        during calibration stays a deviation from the profile (D-30). If no calibration beat is a
+        during calibration stays a deviation from the profile. If no calibration beat is a
         reference beat, all calibration beats are used.
 
         Each subwindow is scored against Q built from the calibration without that subwindow
         (leave-one-out). Against the full Q its own beats always have mass, so D is too low and L
-        would sit below the D of new, unseen windows (D-23). Subwindows without reference beats
+        would sit below the D of new, unseen windows. Subwindows without reference beats
         are skipped.
         """
         values = {f: np.asarray(features[f]) for f in cfg.features}

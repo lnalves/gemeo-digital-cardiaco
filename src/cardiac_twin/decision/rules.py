@@ -43,9 +43,9 @@ def decide_beat(
 
     A run of `vt_consecutive_v` or more V beats is critical in every case. Otherwise N is normal, and
     during calibration only critical alerts exist. Without the profile every other class is an alert
-    (configuration A), or only when `prob` reaches `min_prob` (configuration C, D-38). With the profile
+    (configuration A), or only when `prob` reaches `min_prob` (configuration C). With the profile
     (B) it is an alert only if the latest KL is above L, or if `prob` reaches `alert_prob[cls]`
-    (D-35, D-37; None or no entry turns this off).
+    (None or no entry turns this off).
     """
     if cls == VENTRICULAR_CLASS and v_run >= vt_consecutive_v:
         return CRITICAL

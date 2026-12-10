@@ -1,4 +1,4 @@
-"""Streaming R-peak detector (simplified Pan-Tompkins) and EC57 beat matching (D-03).
+"""Streaming R-peak detector (simplified Pan-Tompkins) and EC57 beat matching.
 
 Input is the band-passed signal (`CausalBandpass`). Pipeline: 5-point derivative → square → moving-window
 integration (MWI), all causal with state. A sample is an MWI candidate peak when it is the largest value

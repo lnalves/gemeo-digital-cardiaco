@@ -26,7 +26,7 @@ class Splits:
 
 
 def tuning_records(splits: Splits, split: str) -> tuple[str, ...]:
-    """Records for tuning the profile and the decision: DS1-val, or all of DS1 (D-36). Never DS2 (RNF02)."""
+    """Records for tuning the profile and the decision: DS1-val, or all of DS1. Never DS2 (RNF02)."""
     if split == "val":
         return tuple(splits.val or ())
     if split == "ds1":

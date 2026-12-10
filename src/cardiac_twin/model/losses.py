@@ -39,12 +39,12 @@ class WeightedFocalLoss(keras.losses.Loss):
 
 
 def scaled_weights(weights: np.ndarray, classes: Sequence[str], scale: Mapping[str, float]) -> np.ndarray:
-    """Multiply each class weight by its scale, to favour the sensitivity of chosen classes (D-32)."""
+    """Multiply each class weight by its scale, to favour the sensitivity of chosen classes."""
     return (weights * np.array([scale[c] for c in classes], dtype=weights.dtype)).astype(np.float32)
 
 
 def make_loss(name: str, weights: np.ndarray, focal_gamma: float) -> WeightedFocalLoss:
-    """`weighted_ce` or `focal`; both use the same capped class weights, so only γ differs (D-18)."""
+    """`weighted_ce` or `focal`; both use the same capped class weights, so only γ differs."""
     if name == "weighted_ce":
         return WeightedFocalLoss(weights.tolist(), gamma=0.0, name="weighted_ce")
     if name == "focal":

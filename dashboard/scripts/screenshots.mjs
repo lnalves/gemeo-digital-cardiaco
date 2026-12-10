@@ -1,4 +1,4 @@
-// Screenshots of the 4 screens for Section 4.5 of the TC (docs/figuras/f6_*.png).
+// Screenshots of the 4 screens for Section 4.5 of the TC (artifacts/figuras/f6_*.png).
 // Needs the server (scripts/run_server.py) and the dashboard (npm run dev) running.
 // Usage: node scripts/screenshots.mjs [--record 213] [--url http://localhost:5173]
 import { mkdirSync } from 'node:fs'
@@ -12,7 +12,7 @@ const { values } = parseArgs({
     record: { type: 'string', default: '213' },
     url: { type: 'string', default: 'http://localhost:5173' },
     channel: { type: 'string', default: 'msedge' },
-    out: { type: 'string', default: fileURLToPath(new URL('../../docs/figuras/', import.meta.url)) },
+    out: { type: 'string', default: fileURLToPath(new URL('../../artifacts/figuras/', import.meta.url)) },
     'kl-seconds': { type: 'string', default: '30' },
     'calibration-seconds': { type: 'string', default: '15' },
   },

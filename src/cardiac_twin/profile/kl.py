@@ -1,4 +1,4 @@
-"""Kullback-Leibler divergence between smoothed histograms (TC Seção 2.3.4, D-05)."""
+"""Kullback-Leibler divergence between smoothed histograms (TC Seção 2.3.4)."""
 
 from __future__ import annotations
 

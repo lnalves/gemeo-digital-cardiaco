@@ -1,4 +1,4 @@
-"""Choice of k, window and V probability on DS1-val (D-09, D-35): fewest false alarms with at most a small
+"""Choice of k, window and V probability on DS1-val: fewest false alarms with at most a small
 loss of S+V alerts."""
 
 from __future__ import annotations
@@ -115,7 +115,7 @@ def tune_profile(
 def tune_baseline(
     cfg: Config, classifier: BeatClassifier, records: Sequence[str], raw_dir: Path
 ) -> tuple[dict[str, Any], list[dict[str, Any]]]:
-    """Choose the probability threshold of configuration C with the criterion of B (D-26, D-38)."""
+    """Choose the probability threshold of configuration C with the criterion of B."""
     skip = cfg.profile.calibration_seconds
     classes = cfg.data.classes
     source = cfg.engine.rpeak_source
