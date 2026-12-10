@@ -53,7 +53,7 @@ def replay_record(
     use_profile: bool,
     rpeak_source: str,
 ) -> ReplayResult:
-    """Run one record through the pipeline in `engine.chunk_seconds` chunks. Feedback is off (rule 5)."""
+    """Run one record through the pipeline in `engine.chunk_seconds` chunks, feedback off (TC Seção 4.3)."""
     d = cfg.data
     rec = load_record(record_id, raw_dir, d.lead)
     r_ann, labels = beat_annotations(rec.ann_samples, rec.ann_symbols, d.aami_map, d.classes)

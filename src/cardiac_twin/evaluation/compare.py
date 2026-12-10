@@ -155,7 +155,7 @@ def compare_system(
 ) -> Comparison:
     """Replay each record with A, B and, if `evaluation.baseline_min_prob` is set, C.
 
-    Feedback off (rule 5), calibration excluded (rule 6). A and C use the same pipeline without the
+    Feedback off (TC Seção 4.3), calibration excluded. A and C use the same pipeline without the
     profile; C only needs the class probability to reach the threshold.
     """
     skip = cfg.profile.calibration_seconds

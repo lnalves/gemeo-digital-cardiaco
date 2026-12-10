@@ -1,17 +1,19 @@
 # scripts/
 
 CLIs finas: só fazem parse de argumentos e chamam funções de `cardiac_twin`. Nenhuma lógica de negócio aqui.
+Todos aceitam `--config` (padrão: `configs/default.yaml`).
 
-| Script | Fase | Função |
+| Etapa | Script | Função |
 |---|---|---|
-| `download_data.py` | F0 | baixa a MIT-BIH para `data/raw/mitdb` |
-| `check_env.py` | F0 | confere Python, TensorFlow, GPU (`--require-gpu`) e os 48 registros |
-| `select_val_records.py` | F1 | sorteia o DS1-val (lê só DS1) e imprime o valor a fixar na config |
-| `build_dataset.py` | F1 | gera `data/processed/{ds1,ds2}.npz` e `stats.json` |
-| `train.py` | F2 | treina o classificador (`--loss weighted_ce|focal`) |
-| `evaluate_classifier.py` | F2 | métricas por batimento em DS2 |
-| `summarize_runs.py` | F2 | tabela dos runs de treino no DS1-val (média ± dp por experimento) |
-| `tune_profile.py` | F3 | ajusta `k` e janela em DS1-val |
-| `evaluate_system.py` | F4 | replay DS2, configuração A × B |
-| `run_server.py` | F5 | sobe o FastAPI |
-| `run_simulator.py` | F5 | transmite um registro via WebSocket |
+| Ambiente | `download_data.py` | baixa a MIT-BIH para `data/raw/mitdb` |
+| Ambiente | `check_env.py` | confere Python, TensorFlow, GPU (`--require-gpu`) e os 48 registros |
+| Dados | `select_val_records.py` | sorteia o DS1-val (lê só DS1) e imprime o valor a fixar na config |
+| Dados | `build_dataset.py` | gera `data/processed/{ds1,ds2}.npz` e `stats.json` |
+| Classificador | `train.py` | treina o classificador (`--loss weighted_ce\|focal`) |
+| Classificador | `summarize_runs.py` | tabela dos runs de treino no DS1-val (média ± dp por experimento) |
+| Classificador | `evaluate_classifier.py` | métricas por batimento em DS2 |
+| Perfil | `tune_profile.py` | ajusta `k`, janela e p(V) no DS1 |
+| Perfil | `tune_baseline.py` | ajusta o limiar de probabilidade da configuração C no DS1 |
+| Sistema | `evaluate_system.py` | replay do DS2: configurações A, B e C |
+| Tempo real | `run_server.py` | sobe o servidor FastAPI em `:8000` |
+| Tempo real | `run_simulator.py` | transmite um registro via WebSocket a 360 Hz |

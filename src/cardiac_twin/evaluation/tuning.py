@@ -1,5 +1,7 @@
-"""Choice of k, window and V probability on DS1-val: fewest false alarms with at most a small
-loss of S+V alerts."""
+"""Choice of k, window and V probability on DS1 (`profile.tuning_split`).
+
+The choice is the fewest false alarms with at most a small loss of S+V alerts.
+"""
 
 from __future__ import annotations
 
@@ -34,7 +36,7 @@ class CachedClassifier:
     """Same outputs as the wrapped classifier, computed once per input.
 
     In the grid only the profile and the decision change, so every point sees the same model inputs.
-    The pipeline code is not changed (rule 2); the cache only skips the repeated model calls.
+    The pipeline code is not changed; the cache only skips the repeated model calls.
     """
 
     def __init__(self, classifier: BeatClassifier) -> None:

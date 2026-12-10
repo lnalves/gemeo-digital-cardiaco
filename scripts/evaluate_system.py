@@ -27,7 +27,7 @@ def main() -> None:
     args = parser.parse_args()
     cfg = load_config(args.config)
     if cfg.engine.feedback_enabled:
-        raise SystemExit("engine.feedback_enabled must be false in the quantitative evaluation (rule 5)")
+        raise SystemExit("engine.feedback_enabled must be false in the evaluation (TC Seção 4.3)")
     model_run = (args.run or ROOT / cfg.server.model_run).resolve()
     records = get_splits(cfg.data).ds2
 

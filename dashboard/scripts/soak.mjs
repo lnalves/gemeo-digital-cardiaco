@@ -1,4 +1,4 @@
-// F6 acceptance: one whole record at 5× in the Monitor, measured in the browser.
+// Dashboard acceptance test: one whole record at 5× in the Monitor, measured in the browser.
 // Needs the server and the dashboard running. Prints a JSON report; exit 1 if the page froze or lost the stream.
 // Usage: node scripts/soak.mjs [--record 213] [--speed 5] [--no-profile] [--url http://localhost:5173]
 import { parseArgs } from 'node:util'

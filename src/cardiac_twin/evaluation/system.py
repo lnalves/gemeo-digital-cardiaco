@@ -14,7 +14,7 @@ ALARM_LEVELS = (ALERT, CRITICAL)
 
 
 def system_metrics(r: ReplayResult, classes: Sequence[str], skip_seconds: float) -> dict[str, Any]:
-    """Counts after the first `skip_seconds` (rule 6).
+    """Counts after the first `skip_seconds`.
 
     FP = alarms on beats annotated N; spurious = alarms on detections with no annotation. The alert
     sensitivity of a class is the share of its annotated beats that got an alarm; missed detections

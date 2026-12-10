@@ -1,4 +1,4 @@
-"""StreamingPipeline: one session = one patient. Same code for offline replay and the server (rule 2)."""
+"""StreamingPipeline: one session = one patient. Same code for offline replay and the server."""
 
 from __future__ import annotations
 
@@ -152,7 +152,7 @@ class StreamingPipeline:
         return events
 
     def apply_decision(self, alert_id: str, decision: Literal["confirm", "discard"]) -> list[Event]:
-        """Expert decision on an alert. A discard updates the profile only if feedback is on (rule 5)."""
+        """Expert decision on an alert. A discard updates the profile only with feedback on (TC Seção 4.3)."""
         if alert_id not in self._alerts:
             raise KeyError(alert_id)
         window = self._alerts.pop(alert_id)

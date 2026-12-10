@@ -1,4 +1,4 @@
-"""Tune k, the KL window and the V probability on DS1-val with the streaming pipeline."""
+"""Tune k, the KL window and the V probability on DS1 (`profile.tuning_split`) with the streaming pipeline."""
 
 import argparse
 import csv

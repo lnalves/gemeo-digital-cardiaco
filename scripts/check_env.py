@@ -1,4 +1,4 @@
-"""Check the F0 acceptance criteria on this machine: Python, TensorFlow, GPU and MIT-BIH records."""
+"""Check the environment of this machine: Python, TensorFlow, GPU and MIT-BIH records."""
 
 import argparse
 import platform
