@@ -33,6 +33,7 @@ Correspondência com Grieves (2014): entidade física = paciente (registro); rep
 src/cardiac_twin/
   config.py            # carrega YAML → dataclasses imutáveis (Config)
   provenance.py        # hash do git (com -dirty) gravado nos artefatos
+  runs.py              # diretórios artifacts/runs/<AAAAMMDD-HHMMSS>_<nome>/, nunca sobrescritos
   data/
     mitbih.py          # download (wfdb.dl_database), leitura de registro (canal MLII), anotações
     labels.py          # mapa símbolo MIT-BIH → classe AAMI; símbolos de não-batimento ignorados
@@ -41,37 +42,43 @@ src/cardiac_twin/
   signal/
     filters.py         # CausalBandpass (sos + estado zi), streaming e em lote com saída idêntica
     rpeaks.py          # StreamingRPeakDetector (Pan-Tompkins simplificado) + matching ±150 ms
-    segmentation.py    # recorte de batimento [R-pre, R+post], normalização, contexto de K batimentos
-    features.py        # RR pré/pós/local, largura QRS (onset/offset por derivada), amplitude R
+    segmentation.py    # recorte de batimento [R-pre, R+post], refino do R, normalização, batimento habitual
+    features.py        # RR pré/pós/local/longo, largura QRS (onset/offset por derivada), amplitude R
   model/
     architecture.py    # build_model(cfg) → keras.Model (saídas: probs, attention)
-    losses.py          # focal loss categórica; pesos de classe
+    losses.py          # CE ponderada e focal loss; pesos de classe com teto
     dataset.py         # npz → tf.data (sequências de K batimentos + features RR)
     train.py           # laço de treino, early stopping, salvamento em artifacts/runs/
-    inference.py       # BeatClassifier: carrega .keras, predict_batch → (classe, prob, attention)
+    inference.py       # BeatClassifier: load · predict → (classe, probs, atenção) · relevance
   profile/
     histogram.py       # bins fixos por feature (percentis da calibração + bins de transbordo)
-    kl.py              # kl_divergence(p, q, eps) e soma das marginais
-    profile.py         # PatientProfile: build(calib) · threshold() · score(window) · update(P, alpha)
+    kl.py              # kl(p, q) e kl_sum (soma das marginais)
+    profile.py         # PatientProfile: build(calib) · threshold(k) · score(window) · update(P, alpha)
+    monitor.py         # ProfileMonitor: calibração e uma KL por passo sobre a última janela
   decision/
-    rules.py           # decide_beat(...), decide_window(...), VT detector (≥3 V consecutivos)
+    rules.py           # decide_beat(...), decide_window(...), VRunCounter (≥3 V consecutivos)
   engine/
     pipeline.py        # StreamingPipeline: estado da sessão; push(chunk) → list[Event]
-    events.py          # dataclasses: BeatEvent, KLUpdate, DecisionEvent, Alert, StateChange
+    events.py          # dataclasses: SignalChunk, BeatEvent, KLUpdate, Alert, StateChange, ProfileUpdated
   storage/
     db.py              # SQLite (sqlite3); tabelas abaixo
   acquisition/
     simulator.py       # cliente WS: lê registro, envia blocos de `chunk_seconds` em tempo real (ou acelerado)
   server/
     app.py             # FastAPI: REST + WebSockets; uma StreamingPipeline por sessão
+    session.py         # Session: pipeline, gravação no SQLite e fila de mensagens de cada dashboard
     schemas.py         # modelos Pydantic das mensagens
   evaluation/
     metrics.py         # métricas por classe/macro, AUC OvR, matriz de confusão
+    classifier.py      # avaliação do classificador por batimento em DS2
     replay.py          # roda StreamingPipeline sobre registros sem dormir; mede latência de processamento
-    compare.py         # config A (classificador isolado) × B (classificador + perfil); Wilcoxon pareado
-scripts/               # CLIs finas que só chamam funções do pacote
-dashboard/             # React + Vite + TS
-tests/
+    system.py          # contagens por registro (FP, alertas, sensibilidade) após a calibração
+    tuning.py          # grade de k, janela e p(V) do perfil e limiar da configuração C, no DS1
+    compare.py         # configurações A × B × C em DS2; Wilcoxon pareado; figuras
+scripts/               # CLIs finas que só chamam funções do pacote (ver scripts/README.md)
+dashboard/             # React + Vite + TS (ver dashboard/README.md)
+configs/               # default.yaml (todos os parâmetros) e experiments/ (variações do classificador)
+tests/                 # pytest
 ```
 
 ## 3. Dados e pré-processamento (offline e online)
@@ -130,7 +137,8 @@ saídas: probs (5), attention (K)
 
 ## 5. Perfil do paciente (`profile/`)
 
-- **Calibração:** primeiros `profile.calibration_seconds` (300 s) do registro → valores das 3 features.
+- **Calibração:** primeiros `profile.calibration_seconds` (300 s) do registro → valores das 3 features, só dos
+  batimentos classificados como `profile.reference_classes` (todos, se nenhum for).
 - **Histogramas:** para cada feature f, bins fixos definidos na calibração: `profile.n_bins` bins entre os percentis
   1 e 99 **mais dois bins de transbordo** (< p1 e > p99). Sem eles, valores fora da faixa da calibração —
   justamente os anômalos — seriam descartados e a KL não os perceberia.
@@ -138,10 +146,10 @@ saídas: probs (5), attention (K)
 - **Divergência:** `D = Σ_f D_KL(P_f ‖ Q_f)` (soma das marginais). Histograma conjunto 3D é inviável com 60–100
   batimentos por janela.
 - **Limiar:** subjanelas da calibração com o mesmo tamanho e passo da monitorização (`profile.window_seconds`,
-  `profile.step_seconds`) → valores de D → `L = μ + k·σ` (Eq. 11), `k = profile.k` ajustado em DS1-val. O D de cada
+  `profile.step_seconds`) → valores de D → `L = μ + k·σ` (Eq. 11), `k = profile.k` ajustado no DS1 (`profile.tuning_split`). O D de cada
   subjanela é medido contra o Q da calibração **sem** aquela subjanela (leave-one-out); o Q da monitorização usa
   os 5 min inteiros.
-- **Monitor (`profile/monitor.py`):** `ProfileMonitor.add_beat(t, features)` e `advance(t_conhecido)`; constrói o perfil
+- **Monitor (`profile/monitor.py`):** `ProfileMonitor.add_beat(t, features, cls)` e `advance(t_conhecido)`; constrói o perfil
   ao passar de 300 s e pontua uma janela a cada `step_seconds`, a primeira terminando no fim da calibração.
 - **Atualização (Eq. 10):** `Q_f ← (1-α)·Q_f + α·P_f` só para alertas descartados; `α = profile.alpha`.
   Desligável por `engine.feedback_enabled`. Versão do perfil incrementa a cada atualização (persistida).
@@ -153,6 +161,7 @@ Implementa o Quadro 5. Para tornar o falso positivo mensurável **por batimento*
 | Gatilho | Regra | Saída |
 |---|---|---|
 | Batimento *i* classificado | `cls == V` e é o 3º V consecutivo | **alerta crítico** (imediato, ignora perfil) |
+| Batimento *i* classificado (`cls ≠ N`) | p(cls) ≥ `decision.alert_prob[cls]` (desligado com `null`) | **alerta** (ignora a KL) |
 | Batimento *i* classificado (`cls ≠ N`) | KL atual (última janela) > L | **alerta** |
 | Batimento *i* classificado (`cls ≠ N`) | KL atual ≤ L | **atenção** |
 | Atualização de janela (a cada 10 s) | sem batimentos ≠ N na janela e KL > L | **atenção** |
@@ -163,6 +172,8 @@ Implementa o Quadro 5. Para tornar o falso positivo mensurável **por batimento*
 - Durante a calibração: só alerta crítico (perfil inexistente).
 - **Configuração A (classificador isolado):** todo batimento ≠ N gera alerta (+ regra crítica). Mesmo pipeline,
   `engine.use_profile: false`.
+- **Configuração C (classificador com limiar de confiança):** sem perfil; batimento ≠ N só gera alerta se
+  p(cls) ≥ `decision.classifier_min_prob` (+ regra crítica).
 - Agrupamento para a UI: alertas a menos de `decision.episode_gap_s` do anterior entram no mesmo episódio
   pendente (combate fadiga de alarmes). Métricas primárias continuam por batimento.
 
@@ -186,7 +197,7 @@ Cada evento carrega `recv_ts` do bloco que o originou e `emit_ts` → base da me
 **Latência:** reportar separadamente
 (a) *latência de processamento* = `emit_ts − recv_ts` do bloco que completou o evento (alvo RNF01 < 500 ms) e
 (b) *atraso algorítmico* = tempo de sinal entre o pico R do batimento e o fim do bloco que permitiu classificá-lo
-(≈ 1 RR + até 1 bloco).
+(≈ 2 RR + até 1 bloco).
 
 ## 8. Armazenamento (`storage/db.py`, SQLite)
 
@@ -242,9 +253,9 @@ React + Vite + TypeScript; gráficos de ECG com **uPlot** (desempenho em streami
 1. **Classificador (DS2, por batimento, picos anotados):** acurácia, precisão, sensibilidade, especificidade, F1
    por classe e macro; AUC OvR; matriz de confusão. Q tem pouquíssimos exemplos em DS2 → reportar, mas destacar
    também a média macro sobre N, S, V, F.
-2. **Sistema (DS2, replay, feedback desligado, 5 min iniciais excluídos):** configurações A × B com:
+2. **Sistema (DS2, replay, feedback desligado, 5 min iniciais excluídos):** configurações A × B × C com:
    nº de alertas sobre batimentos N (FP), FP/hora, sensibilidade de alerta para S e V, alertas totais/hora,
    episódios/hora, latência de processamento (p50/p95/máx) e atraso algorítmico. Teste de Wilcoxon pareado por
-   registro (22 pares) para FP.
+   registro (22 pares): unilateral para FP(B) < FP(A) e bilateral para B × C (FP e alertas S+V).
 3. **Testes funcionais:** sessão completa com especialista simulado (descarta se anotação = N, confirma caso
    contrário) e feedback ligado → mostra queda de alertas repetidos e evolução da versão do perfil.
